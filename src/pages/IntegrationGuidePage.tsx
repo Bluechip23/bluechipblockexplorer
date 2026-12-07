@@ -363,19 +363,23 @@ async function handleBuy() {
             amount: microAmount
         };
 
-        // Take a live quote and fix belief_price from it. simple_swap
-        // accepts null, but setting it is what actually bounds
-        // sandwiching — a front-run that moves the pool reverts the
-        // swap instead of filling at the worse price.
-        var beliefPrice = null;
+        // Take a live quote and fix belief_price from it. A direct
+        // simple_swap REQUIRES belief_price — the contract rejects null
+        // (BeliefPriceRequired) for every caller except the registered
+        // multi-hop router. It is also what actually bounds sandwiching:
+        // a front-run that moves the pool reverts the swap instead of
+        // filling at the worse price. If the quote fails, don't send the
+        // swap (the pool may still be distributing committer tokens —
+        // check { distribution_state: {} }).
         var sim = await window.bluechipClient.queryContractSmart(
             bluechip_CONFIG.poolAddress,
             { simulation: { offer_asset: offerAsset } }
         );
         var expectedOut = parseInt(sim.return_amount);
-        if (expectedOut > 0) {
-            beliefPrice = (parseInt(microAmount) / expectedOut).toFixed(18);
+        if (!(expectedOut > 0)) {
+            throw new Error("Pool cannot be quoted — trading may not be open yet.");
         }
+        var beliefPrice = (parseInt(microAmount) / expectedOut).toFixed(18);
 
         var msg = {
             simple_swap: {
@@ -452,15 +456,16 @@ async function handleSell() {
         };
 
         // Live quote → belief_price, same anti-sandwich guard as the buy.
-        var beliefPrice = null;
+        // REQUIRED on every direct simple_swap — the contract rejects null.
         var sim = await window.bluechipClient.queryContractSmart(
             bluechip_CONFIG.poolAddress,
             { simulation: { offer_asset: offerAsset } }
         );
         var expectedOut = parseInt(sim.return_amount);
-        if (expectedOut > 0) {
-            beliefPrice = (parseInt(microAmount) / expectedOut).toFixed(18);
+        if (!(expectedOut > 0)) {
+            throw new Error("Pool cannot be quoted — trading may not be open yet.");
         }
+        var beliefPrice = (parseInt(microAmount) / expectedOut).toFixed(18);
 
         // The creator token is a NATIVE TokenFactory coin, so a sell is
         // the exact same simple_swap as a buy — executed on the POOL with
@@ -687,12 +692,24 @@ const queryPoolStatusCode = `async function checkPoolStatus(poolAddress) {
     });
 
     if (status === "fully_committed") {
+        // Crossed — but trading through the contract only opens once the
+        // committer distribution has finished and the native pool is seeded.
+        var dist = await client.queryContractSmart(poolAddress, {
+            distribution_state: {}
+        });
+        if (dist) {
+            console.log("Threshold crossed — distributing to committers ("
+                + dist.distributions_remaining + " remaining). Trading not open yet.");
+            return false;
+        }
         console.log("Pool is active! Trading is enabled.");
         return true;
     } else {
+        // raised / target are micro-OSMO (the threshold is OSMO-denominated;
+        // there is no USD conversion anywhere in the protocol).
         var raised = parseInt(status.in_progress.raised) / 1000000;
         var target = parseInt(status.in_progress.target) / 1000000;
-        console.log("Pool funding: $" + raised.toFixed(2) + " / $" + target.toFixed(2));
+        console.log("Pool funding: " + raised.toFixed(2) + " / " + target.toFixed(2) + " OSMO");
         return false;
     }
 }`;
@@ -781,6 +798,21 @@ async function getDistributionState(poolAddress) {
                     "stalled:", d.is_stalled);
     }
     return d;
+}
+
+// Committer exit hatch: if a pool has NOT crossed its threshold 18 months
+// after creation, each committer can take back their net (post-fee)
+// contribution with { withdraw_commit: {} } (no funds attached; one-shot;
+// closed for good once the pool crosses). Check eligibility first:
+async function getCommitWithdrawInfo(poolAddress, wallet) {
+    var client = await CosmWasmClient.CosmWasmClient.connect(bluechip_CONFIG.rpc);
+    var info = await client.queryContractSmart(poolAddress, {
+        commit_withdraw_info: { wallet: wallet }
+    });
+    // { unlock_time, withdrawals_open, committed, refundable } — amounts in
+    // micro-OSMO; refundable is the committer's contribution net of the
+    // commit fees that were already paid out.
+    return info;
 }`;
 
 const queryListPoolsCode = `// THE way to answer "what pools exist?" without an indexer. Page with
@@ -1744,7 +1776,9 @@ const IntegrationGuidePage: React.FC = () => {
                                             ['"Failed to connect"', 'Make sure you approved Osmosis in Keplr. Try disconnecting and reconnecting'],
                                             ['"out of gas"', 'Increase the gas limit in the execute() call (e.g., change "500000" to "800000")'],
                                             ['"insufficient funds"', 'You need more OSMO. Check your balance in Keplr'],
-                                            ['"Belief price required" (post-threshold commit)', 'Once the pool is active, commits must carry a belief_price. Take a live simulation quote and set belief_price = offer / expected_out (Section 4)'],
+                                            ['"Belief price required"', 'Every direct simple_swap and every post-threshold commit must carry a belief_price (only the registered multi-hop router is exempt). Take a live simulation quote and set belief_price = offer / expected_out (Section 4)'],
+                                            ['"DistributionInProgress" (swap or commit refused after crossing)', 'The pool crossed its threshold but is still paying out the committer airdrop in batches; contract-routed trading opens when the final batch completes and the native pool is seeded. Poll { distribution_state: {} } (null = done) and retry'],
+                                            ['"Commits can be withdrawn only from a pool that has not reached its threshold after 18 months"', 'withdraw_commit is the exit hatch for pools that never cross: it unlocks 18 months after pool creation and closes for good at crossing. Query { commit_withdraw_info: { wallet } } for the unlock time and refundable amount'],
                                             ['"Invalid creation funds: ... Send exactly one denom"', 'Create-pool requires exactly one coin entry of uosmo. Remove any IBC / tokenfactory / stray denoms from the funds array'],
                                             ['"Insufficient commit-pool creation fee"', "The attached OSMO is below the factory's flat pool_creation_fee. Query { factory: {} } for the live value and re-attach"],
                                             ['"creation fee is disabled; do not attach any funds"', 'The factory currently has the creation fee set to zero. Pass an empty funds array on these calls'],

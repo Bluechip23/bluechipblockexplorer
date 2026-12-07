@@ -91,6 +91,10 @@ const WASM_ACTION_LABELS: Record<string, string> = {
     pause: 'Pause Pool',
     unpause: 'Unpause Pool',
     emergency_withdraw: 'Emergency Withdraw',
+    cancel_emergency_withdraw: 'Cancel Emergency Withdraw',
+    // Committer exit from a pool that never crossed its threshold
+    // (unlocks 18 months after pool creation).
+    withdraw_commit: 'Withdraw Commit',
     // Legacy actions from the pre-Osmosis (CW20 / internal-AMM) design.
     // Retained only so historical transactions still render a label.
     deposit_liquidity: 'Provide Liquidity (legacy)',

@@ -282,6 +282,36 @@ export function parseTxEvents(ctx: TxContext, events: RawEvent[]): ParsedTx {
                 break;
             }
 
+            // ---- commit withdrawals -------------------------------------
+            // Committer exit from a pool that never crossed (unlocks 18
+            // months after creation): action=withdraw_commit with
+            // committer, gross_removed (subtracted from the pool's
+            // committed total), refunded (net sent back) and
+            // total_committed_after (the pool's gross running total after
+            // the removal). Recorded as a commit row with phase
+            // 'withdrawn' so wallet history shows the exit and the pool's
+            // running total stays truthful; funding/active analytics
+            // filter by phase and are unaffected.
+            case 'withdraw_commit': {
+                const pool = a['pool_contract'] || contract;
+                if (!pool || !a['committer']) break;
+                out.commits.push({
+                    ...base,
+                    pool,
+                    committer: a['committer'],
+                    phase: 'withdrawn',
+                    amount_bluechip: a['gross_removed'] ?? null,
+                    raised_after: a['total_committed_after'] ?? null,
+                    bluechip_raised_after: null,
+                    tokens_received: null,
+                    threshold_portion_bluechip: null,
+                    fee_base_bluechip: null,
+                    excess_refunded_bluechip: a['refunded'] ?? null,
+                    excess_retained_bluechip: null,
+                });
+                break;
+            }
+
             // ---- swaps -------------------------------------------------
             case 'swap': {
                 const pool = a['pool_contract'] || contract;

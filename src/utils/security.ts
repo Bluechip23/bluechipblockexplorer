@@ -397,6 +397,35 @@ export function humanizeContractError(err: unknown): string {
         return 'The fee-pricing route is temporarily unavailable, so the pool refused to proceed rather than mis-budget its network fee. Your funds were not moved — please try again in a few minutes.';
     }
 
+    // Deferred pool opening: after the threshold crossing, contract-routed
+    // trading (swaps + post-threshold commits) stays closed until every
+    // committer's token distribution has been processed and the native
+    // Osmosis pool is seeded.
+    if (/DistributionInProgress|ContinueDistribution until it completes|distribution is in progress/i.test(raw)) {
+        return 'This pool crossed its funding goal and is distributing tokens to its committers. Trading opens automatically once the distribution completes — please try again shortly.';
+    }
+
+    if (/ShortOfThreshold|short of threshold/i.test(raw)) {
+        return 'This pool has not reached its funding goal yet, so trading is not open. You can support it by committing instead.';
+    }
+
+    // Direct swaps must carry a belief_price (slippage bound); only the
+    // registered multi-hop router is exempt.
+    if (/belief_price is required|BeliefPriceRequired/i.test(raw)) {
+        return 'A price quote is required to protect this swap from slippage. Refresh the quote and try again.';
+    }
+
+    // WithdrawCommit (the 18-month escape hatch for pools that never cross).
+    if (/CommitWithdrawLocked|unlocks withdrawals at/i.test(raw)) {
+        return "Commits can only be withdrawn from a pool that has not reached its goal 18 months after creation. This pool's withdrawal window has not opened yet.";
+    }
+    if (/CommitWithdrawAfterThreshold|can no longer be withdrawn/i.test(raw)) {
+        return 'This pool reached its funding goal, so commits can no longer be withdrawn — your tokens are (or will be) distributed instead.';
+    }
+    if (/NoCommitToWithdraw|No commit to withdraw/i.test(raw)) {
+        return 'This wallet has no commit in this pool to withdraw.';
+    }
+
     return raw;
 }
 

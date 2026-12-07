@@ -22,7 +22,7 @@ import { formatMicroAmount } from '../utils/bigintMath';
 import { isFullyCommitted } from '../utils/contractQueries';
 import { deadlineNs } from '../utils/datetime';
 import { stdFee } from '../utils/fees';
-import { deriveBeliefPrice, resolvePoolAssets } from '../utils/poolActions';
+import { deriveBeliefPrice, explainUnquotablePool, resolvePoolAssets } from '../utils/poolActions';
 import LiquidityPanel from '../components/liquidity/LiquidityPanel';
 
 // Sentinel the factory's commit-pool create handler requires in the
@@ -224,7 +224,7 @@ const CommitTab: React.FC<{ client: SigningCosmWasmClient | null; address: strin
                     micro,
                 );
                 if (!beliefPrice) {
-                    setStatus('Error: Could not quote this commit against the pool — try again in a moment.');
+                    setStatus('Error: ' + await explainUnquotablePool(client, poolAddress));
                     return;
                 }
             }
@@ -336,7 +336,7 @@ const SwapTab: React.FC<{ client: SigningCosmWasmClient | null; address: string 
             // failed quote aborts here rather than broadcasting a doomed tx.
             const beliefPrice = await deriveBeliefPrice(client, poolAddress, offerInfo, micro);
             if (!beliefPrice) {
-                setStatus('Error: could not fetch a price quote from the pool — try again in a moment.');
+                setStatus('Error: ' + await explainUnquotablePool(client, poolAddress));
                 return;
             }
 
