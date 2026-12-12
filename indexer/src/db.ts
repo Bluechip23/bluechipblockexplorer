@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS commits (
     ts INTEGER NOT NULL,
     pool TEXT NOT NULL,
     committer TEXT NOT NULL,
-    phase TEXT NOT NULL,               -- funding | active | threshold_crossing | threshold_hit_exact
+    phase TEXT NOT NULL,               -- funding | active | threshold_crossing | threshold_hit_exact | withdrawn
     amount_bluechip TEXT,              -- gross micro-OSMO attached to the commit
     raised_after TEXT,                 -- pool's GROSS micro-OSMO running total (funding-phase commits)
     bluechip_raised_after TEXT,        -- pool's NET-of-fee micro-OSMO running total

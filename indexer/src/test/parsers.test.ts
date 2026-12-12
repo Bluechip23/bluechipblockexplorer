@@ -82,6 +82,27 @@ test('funding-phase commit parses current attributes and raises no trade', () =>
     assert.equal(c.bluechip_raised_after, '45120000');
 });
 
+test('withdraw_commit indexes as a withdrawn-phase row carrying the new running total', () => {
+    const out = parseTxEvents(CTX, [wasm({
+        _contract_address: POOL,
+        action: 'withdraw_commit',
+        committer: 'osmo1fan',
+        gross_removed: '8000000',            // gross micro-OSMO removed from the committed total
+        refunded: '7520000',                 // net (post-fee) micro-OSMO sent back
+        total_committed_after: '40000000',   // pool's gross running total after the removal
+        pool_contract: POOL,
+        block_height: '101',
+        block_time: '1700000100',
+    })]);
+    assert.equal(out.commits.length, 1);
+    assert.equal(out.trades.length, 0);
+    const c = out.commits[0];
+    assert.equal(c.phase, 'withdrawn');
+    assert.equal(c.amount_bluechip, '8000000');
+    assert.equal(c.raised_after, '40000000');
+    assert.equal(c.excess_refunded_bluechip, '7520000');
+});
+
 test('post-threshold ("active") commit indexes with current attributes; no trade without tokens_received', () => {
     const out = parseTxEvents(CTX, [wasm({
         _contract_address: POOL,

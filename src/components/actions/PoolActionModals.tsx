@@ -35,7 +35,7 @@ import {
     humanizeContractError,
 } from '../../utils/security';
 import { deadlineNs } from '../../utils/datetime';
-import { deriveBeliefPrice, resolvePoolAssets } from '../../utils/poolActions';
+import { deriveBeliefPrice, explainUnquotablePool, resolvePoolAssets } from '../../utils/poolActions';
 import { bpsPct, useCommitFeeRates } from '../../hooks/useCommitFeeRates';
 
 
@@ -220,9 +220,10 @@ export const BuyPanel: React.FC<BasePanelProps> = ({ onClose, poolAddress, token
             const beliefPrice = await deriveBeliefPrice(client, poolAddress, offerInfo, micro);
             if (!beliefPrice) {
                 // The contract rejects a direct simple_swap without a
-                // belief_price — abort with a clear message instead of
+                // belief_price — abort with the precise reason (still
+                // distributing / pre-threshold / transient) instead of
                 // broadcasting a doomed tx.
-                setErrorMsg('Could not fetch a price quote from the pool, so the swap has no slippage protection. Try again in a moment.');
+                setErrorMsg(await explainUnquotablePool(client, poolAddress));
                 setStage('error');
                 return;
             }
@@ -441,9 +442,10 @@ export const SellPanel: React.FC<BasePanelProps & { creatorTokenDenom?: string }
             const beliefPrice = await deriveBeliefPrice(client, poolAddress, offerInfo, micro);
             if (!beliefPrice) {
                 // The contract rejects a direct simple_swap without a
-                // belief_price — abort with a clear message instead of
+                // belief_price — abort with the precise reason (still
+                // distributing / pre-threshold / transient) instead of
                 // broadcasting a doomed tx.
-                setErrorMsg('Could not fetch a price quote from the pool, so the swap has no slippage protection. Try again in a moment.');
+                setErrorMsg(await explainUnquotablePool(client, poolAddress));
                 setStage('error');
                 return;
             }
@@ -681,7 +683,7 @@ export const CommitPanel: React.FC<BasePanelProps & {
                     micro,
                 );
                 if (!beliefPrice) {
-                    setErrorMsg('Could not quote this commit against the pool — try again in a moment.');
+                    setErrorMsg(await explainUnquotablePool(client, poolAddress));
                     setStage('error');
                     return;
                 }

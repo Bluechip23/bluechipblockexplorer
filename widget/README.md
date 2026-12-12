@@ -41,34 +41,32 @@ src="unpkg/...">` approaches do not work). ~300 KB gzipped.
 ```
 
 That's the whole integration. The **only value you must supply is your
-pool address** (`data-pool`) — chain ID (`osmo-test-5`), RPC/REST
-endpoints (`https://rpc.osmotest5.osmosis.zone` /
-`https://lcd.osmotest5.osmosis.zone`), denom (`uosmo`), and gas settings
-default to the Osmosis testnet deployment. You can also self-host the
-file: copy `dist/bluechip-widget.min.js` next to your site and load it
-from there.
+pool address** (`data-pool`) — chain ID (`osmosis-1`), RPC/REST
+endpoints (`https://rpc.osmosis.zone` / `https://lcd.osmosis.zone`),
+denom (`uosmo`), and gas settings default to the LIVE Osmosis mainnet
+deployment. You can also self-host the file: copy
+`dist/bluechip-widget.min.js` next to your site and load it from there.
 
 `data-pool` is your **creator pool contract address** — the per-creator
-contract instantiated by the BlueChip factory (on osmo-test-5 the factory
-is `osmo1p93hcfzjnjfv0vtfxmunpqc25tq3p2vzh76hq3wxfz2zyayw4hzq4ac3vt`).
-Do **not** put the factory address in `data-pool`; the widget talks to
-pools, not the factory.
+contract instantiated by the BlueChip factory. Do **not** put the
+factory address in `data-pool`; the widget talks to pools, not the
+factory.
 
 ### Overriding defaults
 
 Call `init` before the widgets are used (e.g. right after the script
-tag) to change endpoints or set a site-wide default pool. When the
-contracts launch on Osmosis mainnet, the same widget targets it via
-these overrides:
+tag) to change endpoints or set a site-wide default pool. For a dry-run
+against the osmo-test-5 testnet deployment (testnet factory
+`osmo1p93hcfzjnjfv0vtfxmunpqc25tq3p2vzh76hq3wxfz2zyayw4hzq4ac3vt`):
 
 ```html
 <script>
 BluechipWidget.init({
     pool: "osmo1YOUR_POOL_ADDRESS",       // default pool for all mounts
-    chainId: "osmosis-1",                  // optional overrides
-    chainName: "Osmosis",                  //   (defaults: osmo-test-5)
-    rpc:  "https://your.rpc.example",
-    rest: "https://your.lcd.example",
+    chainId: "osmo-test-5",                // optional overrides
+    chainName: "Osmosis Testnet",          //   (defaults: osmosis-1)
+    rpc:  "https://rpc.osmotest5.osmosis.zone",
+    rest: "https://lcd.osmotest5.osmosis.zone",
 });
 </script>
 ```

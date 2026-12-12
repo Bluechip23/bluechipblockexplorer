@@ -45,10 +45,11 @@ const widgetInitCode = `<script src="https://cdn.jsdelivr.net/gh/Bluechip23/blue
 <script>
   BluechipWidget.init({
     pool: "osmo1YOUR_POOL_ADDRESS",   // default pool for every widget on the page
-    // The published bundle defaults to the osmo-test-5 TESTNET. For a
-    // mainnet pool, pin the network explicitly:
-    // chainId: "osmosis-1", chainName: "Osmosis",
-    // rpc: "https://rpc.osmosis.zone", rest: "https://lcd.osmosis.zone",
+    // The published bundle defaults to osmosis-1 MAINNET (the live
+    // deployment). For a testnet dry-run, pin the network explicitly:
+    // chainId: "osmo-test-5", chainName: "Osmosis Testnet",
+    // rpc: "https://rpc.osmotest5.osmosis.zone",
+    // rest: "https://lcd.osmotest5.osmosis.zone",
   });
 <\/script>
 
@@ -93,25 +94,28 @@ const configCode = `<script>
 //  bluechip CONFIGURATION — EDIT THE POOL ADDRESS
 // ============================================================
 const bluechip_CONFIG = {
-    // Chain settings — the BlueChip contracts are currently deployed on
-    // the Osmosis TESTNET (osmo-test-5). When they ship on mainnet,
-    // switch to: chainId "osmosis-1", chainName "Osmosis",
-    // rpc https://rpc.osmosis.zone, rest https://lcd.osmosis.zone.
-    chainId:        "osmo-test-5",
-    chainName:      "Osmosis Testnet",
-    rpc:            "https://rpc.osmotest5.osmosis.zone",
-    rest:           "https://lcd.osmotest5.osmosis.zone",
+    // Chain settings — the LIVE osmosis-1 mainnet deployment. For a
+    // testnet dry-run switch to: chainId "osmo-test-5", chainName
+    // "Osmosis Testnet", rpc https://rpc.osmotest5.osmosis.zone,
+    // rest https://lcd.osmotest5.osmosis.zone, and the testnet factory
+    // osmo1p93hcfzjnjfv0vtfxmunpqc25tq3p2vzh76hq3wxfz2zyayw4hzq4ac3vt /
+    // router osmo1wwx4sw56hc7srmcv2cu2un58kg2k34t9zlmrqj2244glj26fsj6q2z8jy2.
+    chainId:        "osmosis-1",
+    chainName:      "Osmosis",
+    rpc:            "https://rpc.osmosis.zone",
+    rest:           "https://lcd.osmosis.zone",
     nativeDenom:    "uosmo",
     coinDecimals:   6,
 
-    // Deployed testnet contracts (replace on mainnet):
-    factoryAddress: "osmo1p93hcfzjnjfv0vtfxmunpqc25tq3p2vzh76hq3wxfz2zyayw4hzq4ac3vt",
-    routerAddress:  "osmo1wwx4sw56hc7srmcv2cu2un58kg2k34t9zlmrqj2244glj26fsj6q2z8jy2",
+    // Live mainnet contracts:
+    factoryAddress: "osmo13e4026ryv93zasye5p2sp3rrmtq2n89vz5dq7mdyy28z3ushquqsyqg3y4",
+    routerAddress:  "osmo1dj65w2zj2y5pam55zmdr6tteusecdkfvmg6krg947eq4n64k9dgsl5528h",
     // Your creator pool — REPLACE THIS
     poolAddress:    "osmo1your_pool_address_here",
 };
-// Keplr ships with Osmosis MAINNET built in; for the osmo-test-5 testnet,
-// suggest the chain once before enabling (harmless no-op on known chains).
+// Keplr ships with Osmosis MAINNET built in — no chain-suggestion step is
+// needed; on the osmo-test-5 testnet, suggest the chain once before
+// enabling (harmless no-op on known chains).
 </script>`;
 
 const walletConnectionCode = `<script>
@@ -363,19 +367,23 @@ async function handleBuy() {
             amount: microAmount
         };
 
-        // Take a live quote and fix belief_price from it. simple_swap
-        // accepts null, but setting it is what actually bounds
-        // sandwiching — a front-run that moves the pool reverts the
-        // swap instead of filling at the worse price.
-        var beliefPrice = null;
+        // Take a live quote and fix belief_price from it. A direct
+        // simple_swap REQUIRES belief_price — the contract rejects null
+        // (BeliefPriceRequired) for every caller except the registered
+        // multi-hop router. It is also what actually bounds sandwiching:
+        // a front-run that moves the pool reverts the swap instead of
+        // filling at the worse price. If the quote fails, don't send the
+        // swap (the pool may still be distributing committer tokens —
+        // check { distribution_state: {} }).
         var sim = await window.bluechipClient.queryContractSmart(
             bluechip_CONFIG.poolAddress,
             { simulation: { offer_asset: offerAsset } }
         );
         var expectedOut = parseInt(sim.return_amount);
-        if (expectedOut > 0) {
-            beliefPrice = (parseInt(microAmount) / expectedOut).toFixed(18);
+        if (!(expectedOut > 0)) {
+            throw new Error("Pool cannot be quoted — trading may not be open yet.");
         }
+        var beliefPrice = (parseInt(microAmount) / expectedOut).toFixed(18);
 
         var msg = {
             simple_swap: {
@@ -452,15 +460,16 @@ async function handleSell() {
         };
 
         // Live quote → belief_price, same anti-sandwich guard as the buy.
-        var beliefPrice = null;
+        // REQUIRED on every direct simple_swap — the contract rejects null.
         var sim = await window.bluechipClient.queryContractSmart(
             bluechip_CONFIG.poolAddress,
             { simulation: { offer_asset: offerAsset } }
         );
         var expectedOut = parseInt(sim.return_amount);
-        if (expectedOut > 0) {
-            beliefPrice = (parseInt(microAmount) / expectedOut).toFixed(18);
+        if (!(expectedOut > 0)) {
+            throw new Error("Pool cannot be quoted — trading may not be open yet.");
         }
+        var beliefPrice = (parseInt(microAmount) / expectedOut).toFixed(18);
 
         // The creator token is a NATIVE TokenFactory coin, so a sell is
         // the exact same simple_swap as a buy — executed on the POOL with
@@ -687,12 +696,24 @@ const queryPoolStatusCode = `async function checkPoolStatus(poolAddress) {
     });
 
     if (status === "fully_committed") {
+        // Crossed — but trading through the contract only opens once the
+        // committer distribution has finished and the native pool is seeded.
+        var dist = await client.queryContractSmart(poolAddress, {
+            distribution_state: {}
+        });
+        if (dist) {
+            console.log("Threshold crossed — distributing to committers ("
+                + dist.distributions_remaining + " remaining). Trading not open yet.");
+            return false;
+        }
         console.log("Pool is active! Trading is enabled.");
         return true;
     } else {
+        // raised / target are micro-OSMO (the threshold is OSMO-denominated;
+        // there is no USD conversion anywhere in the protocol).
         var raised = parseInt(status.in_progress.raised) / 1000000;
         var target = parseInt(status.in_progress.target) / 1000000;
-        console.log("Pool funding: $" + raised.toFixed(2) + " / $" + target.toFixed(2));
+        console.log("Pool funding: " + raised.toFixed(2) + " / " + target.toFixed(2) + " OSMO");
         return false;
     }
 }`;
@@ -781,6 +802,21 @@ async function getDistributionState(poolAddress) {
                     "stalled:", d.is_stalled);
     }
     return d;
+}
+
+// Committer exit hatch: if a pool has NOT crossed its threshold 18 months
+// after creation, each committer can take back their net (post-fee)
+// contribution with { withdraw_commit: {} } (no funds attached; one-shot;
+// closed for good once the pool crosses). Check eligibility first:
+async function getCommitWithdrawInfo(poolAddress, wallet) {
+    var client = await CosmWasmClient.CosmWasmClient.connect(bluechip_CONFIG.rpc);
+    var info = await client.queryContractSmart(poolAddress, {
+        commit_withdraw_info: { wallet: wallet }
+    });
+    // { unlock_time, withdrawals_open, committed, refundable } — amounts in
+    // micro-OSMO; refundable is the committer's contribution net of the
+    // commit fees that were already paid out.
+    return info;
 }`;
 
 const queryListPoolsCode = `// THE way to answer "what pools exist?" without an indexer. Page with
@@ -1249,8 +1285,9 @@ const IntegrationGuidePage: React.FC = () => {
                             <Typography paragraph>
                                 Your visitors will need the <strong>Keplr Wallet</strong> browser extension
                                 to interact with BlueChip buttons on your site. Keplr supports Osmosis
-                                mainnet out of the box; the current osmo-test-5 testnet deployment is
-                                registered automatically by the connect snippet below.
+                                mainnet — where the BlueChip contracts are live — out of the box; the
+                                osmo-test-5 testnet deployment (for dry-runs) is registered automatically
+                                by the connect snippet below.
                             </Typography>
                             <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 'bold' }}>
                                 Install Keplr:
@@ -1286,9 +1323,9 @@ const IntegrationGuidePage: React.FC = () => {
                                 The widget is a single self-contained script (the wallet library is compiled in — nothing
                                 else to load). Paste the script tag once, then drop a tagged <code>&lt;div&gt;</code>
                                 wherever you want a button. The <strong>only value you must supply is your pool address</strong>;
-                                the chain, endpoints, denom, and gas settings default to the osmo-test-5 testnet — for a
-                                mainnet pool, add one <code>BluechipWidget.init(&#123;...&#125;)</code> call pinning
-                                <code>chainId: "osmosis-1"</code> and the mainnet RPC/LCD endpoints (see the init example below).
+                                the chain, endpoints, denom, and gas settings default to osmosis-1 mainnet, where the
+                                contracts are live. For a testnet dry-run, add one <code>BluechipWidget.init(&#123;...&#125;)</code> call
+                                pinning <code>chainId: "osmo-test-5"</code> and the testnet RPC/LCD endpoints (see the init example below).
                             </Typography>
                             <CodeBlock code={widgetQuickStartCode} language="HTML" />
 
@@ -1744,7 +1781,9 @@ const IntegrationGuidePage: React.FC = () => {
                                             ['"Failed to connect"', 'Make sure you approved Osmosis in Keplr. Try disconnecting and reconnecting'],
                                             ['"out of gas"', 'Increase the gas limit in the execute() call (e.g., change "500000" to "800000")'],
                                             ['"insufficient funds"', 'You need more OSMO. Check your balance in Keplr'],
-                                            ['"Belief price required" (post-threshold commit)', 'Once the pool is active, commits must carry a belief_price. Take a live simulation quote and set belief_price = offer / expected_out (Section 4)'],
+                                            ['"Belief price required"', 'Every direct simple_swap and every post-threshold commit must carry a belief_price (only the registered multi-hop router is exempt). Take a live simulation quote and set belief_price = offer / expected_out (Section 4)'],
+                                            ['"DistributionInProgress" (swap or commit refused after crossing)', 'The pool crossed its threshold but is still paying out the committer airdrop in batches; contract-routed trading opens when the final batch completes and the native pool is seeded. Poll { distribution_state: {} } (null = done) and retry'],
+                                            ['"Commits can be withdrawn only from a pool that has not reached its threshold after 18 months"', 'withdraw_commit is the exit hatch for pools that never cross: it unlocks 18 months after pool creation and closes for good at crossing. Query { commit_withdraw_info: { wallet } } for the unlock time and refundable amount'],
                                             ['"Invalid creation funds: ... Send exactly one denom"', 'Create-pool requires exactly one coin entry of uosmo. Remove any IBC / tokenfactory / stray denoms from the funds array'],
                                             ['"Insufficient commit-pool creation fee"', "The attached OSMO is below the factory's flat pool_creation_fee. Query { factory: {} } for the live value and re-attach"],
                                             ['"creation fee is disabled; do not attach any funds"', 'The factory currently has the creation fee set to zero. Pass an empty funds array on these calls'],

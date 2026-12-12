@@ -1,12 +1,13 @@
 // Network selection for the Osmosis deployment of the BlueChip creator-pool
-// contracts. The factory/router are deployed on osmo-test-5 today, so the
-// app defaults to testnet; set REACT_APP_NETWORK=mainnet once the mainnet
-// factory address is live. Individual endpoints/addresses can still be
-// overridden one-by-one via REACT_APP_* vars (see IndividualPage.const.ts).
+// contracts. The contracts are LIVE on osmosis-1 (factory code 1904,
+// creator-pool code 1906, router code 1903), so the app defaults to
+// mainnet; set REACT_APP_NETWORK=testnet to point back at the osmo-test-5
+// deployment. Individual endpoints/addresses can still be overridden
+// one-by-one via REACT_APP_* vars (see IndividualPage.const.ts).
 export type NetworkName = 'testnet' | 'mainnet';
 
 export const NETWORK: NetworkName =
-    process.env.REACT_APP_NETWORK === 'mainnet' ? 'mainnet' : 'testnet';
+    process.env.REACT_APP_NETWORK === 'testnet' ? 'testnet' : 'mainnet';
 
 // The chain's native asset. Commits, swaps and liquidity all pair the
 // creator token against this denom. NOTE: the contract wire format still

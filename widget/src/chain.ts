@@ -118,6 +118,22 @@ export async function subscribe(opts: { pool?: string; amount: string | number }
     // ask). Pre-threshold commits keep belief_price null.
     let beliefPrice: string | null = null;
     if (thresholdHit) {
+        // Deferred pool opening: after the crossing, post-threshold commits
+        // (and swaps) are refused until the committer distribution finishes
+        // and the native pool is seeded. Surface that precisely instead of
+        // failing on the simulation below.
+        try {
+            const dist = await client.queryContractSmart(pool, { distribution_state: {} });
+            if (dist) {
+                throw new Error(
+                    'This pool crossed its funding goal and is distributing tokens to its committers — subscribing reopens once the distribution completes. Try again shortly.',
+                );
+            }
+        } catch (err) {
+            if (err instanceof Error && err.message.includes('distributing tokens')) throw err;
+            // A failed status probe is not fatal — the simulation below
+            // gives its own error if the pool really is closed.
+        }
         const sim = (await client.queryContractSmart(
             pool,
             simulationQuery(cfg.nativeDenom, amountMicro),

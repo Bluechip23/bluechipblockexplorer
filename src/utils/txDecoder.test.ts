@@ -54,6 +54,10 @@ describe('describeWasmExecute', () => {
         expect(info?.detail).toContain('BRAND');
     });
 
+    it('labels a commit withdrawal', () => {
+        expect(describeWasmExecute({ withdraw_commit: {} })?.label).toBe('Withdraw Commit');
+    });
+
     it('title-cases unknown actions instead of failing', () => {
         expect(describeWasmExecute({ some_future_action: {} })?.label).toBe('Some Future Action');
     });

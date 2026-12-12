@@ -305,8 +305,9 @@ const LiquidityPanel: React.FC<LiquidityPanelProps> = ({ poolAddress, tokenSymbo
     if (load.kind === 'not-crossed') {
         return (
             <Alert severity="info">
-                This pool is still in its funding phase. Its trading pool, and liquidity with it,
-                opens once commits reach the funding threshold. Until then, commit to support it.
+                This pool&apos;s trading pool has not opened yet. It opens once commits reach the
+                funding threshold and the committer token distribution that follows has completed.
+                Until then, commit to support it.
             </Alert>
         );
     }

@@ -72,6 +72,33 @@ export async function deriveBeliefPrice(
 }
 
 /**
+ * Explains WHY a pool could not be quoted (deriveBeliefPrice returned null).
+ * Since the contract rejects direct swaps without a belief_price, an
+ * unquotable pool means the action cannot proceed at all — the two common
+ * reasons are the deferred-opening window (crossed but still distributing
+ * committer tokens; `distribution_state` is non-null) and a pool that has
+ * not crossed its threshold yet. Falls back to a generic retry message.
+ */
+export async function explainUnquotablePool(
+    client: SigningCosmWasmClient,
+    poolAddress: string,
+): Promise<string> {
+    try {
+        const dist = await client.queryContractSmart(poolAddress, { distribution_state: {} });
+        if (dist) {
+            return 'This pool crossed its funding goal and is still distributing tokens to its committers. Trading opens automatically once the distribution completes — try again shortly.';
+        }
+    } catch { /* fall through */ }
+    try {
+        const status = await client.queryContractSmart(poolAddress, { is_fully_commited: {} });
+        if (status && typeof status === 'object' && 'in_progress' in status) {
+            return 'This pool has not reached its funding goal yet, so trading is not open. You can support it by committing instead.';
+        }
+    } catch { /* fall through */ }
+    return 'Could not fetch a price quote from the pool, so this action has no slippage protection. Try again in a moment.';
+}
+
+/**
  * Applies a percentage slippage tolerance to a micro-amount using BigInt
  * basis-point math (no floating-point drift on large deposits). Returns the
  * minimum acceptable amount as an integer string.

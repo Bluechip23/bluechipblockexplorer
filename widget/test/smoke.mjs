@@ -96,6 +96,13 @@ function abciValueFor(path, dataHex) {
                 ? 'fully_committed'
                 : { in_progress: { raised: '1000000000', target: '25000000000' } });
         }
+        if (reqAscii.includes('distribution_state')) {
+            // Post-threshold only: the widget probes the deferred-opening
+            // window before quoting. null = distribution complete, trading
+            // (and post-threshold commits) open.
+            assert.ok(reqAscii.includes(POOL_FULL), 'distribution_state only expected for the fully committed pool');
+            return smartStateResponse(null);
+        }
         if (reqAscii.includes('simulation')) {
             // Post-threshold only: 25 OSMO offered -> 50 creator tokens
             // back, so belief_price (offer/ask) must come out as 0.5.
