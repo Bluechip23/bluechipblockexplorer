@@ -108,8 +108,8 @@ const bluechip_CONFIG = {
     coinDecimals:   6,
 
     // Live mainnet contracts:
-    factoryAddress: "FILL_ME_MAINNET_FACTORY",
-    routerAddress:  "FILL_ME_MAINNET_ROUTER",
+    factoryAddress: "osmo13e4026ryv93zasye5p2sp3rrmtq2n89vz5dq7mdyy28z3ushquqsyqg3y4",
+    routerAddress:  "osmo1dj65w2zj2y5pam55zmdr6tteusecdkfvmg6krg947eq4n64k9dgsl5528h",
     // Your creator pool — REPLACE THIS
     poolAddress:    "osmo1your_pool_address_here",
 };
