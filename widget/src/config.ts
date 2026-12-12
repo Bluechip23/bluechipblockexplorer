@@ -1,10 +1,12 @@
-// Chain + endpoint configuration. The defaults below target the Osmosis
-// testnet (osmo-test-5) deployment of the BlueChip creator-pool
-// contracts; sites can override any of them via BluechipWidget.init({...})
-// before mounting (and MUST override `pool` per creator, either in init
-// or per-mount). When the contracts ship on osmosis-1 mainnet, point the
-// widget at it with init({ chainId: 'osmosis-1', chainName: 'Osmosis',
-// rpc: ..., rest: ... }) — denom (uosmo) and prefix (osmo) are the same.
+// Chain + endpoint configuration. The defaults below target the LIVE
+// osmosis-1 mainnet deployment of the BlueChip creator-pool contracts;
+// sites can override any of them via BluechipWidget.init({...}) before
+// mounting (and MUST override `pool` per creator, either in init or
+// per-mount). To dry-run against the osmo-test-5 testnet deployment,
+// init({ chainId: 'osmo-test-5', chainName: 'Osmosis Testnet',
+// rpc: 'https://rpc.osmotest5.osmosis.zone',
+// rest: 'https://lcd.osmotest5.osmosis.zone' }) — denom (uosmo) and
+// prefix (osmo) are the same.
 
 export interface WidgetConfig {
     chainId: string;
@@ -21,15 +23,18 @@ export interface WidgetConfig {
 }
 
 export const DEFAULT_CONFIG: WidgetConfig = {
-    chainId: 'osmo-test-5',
-    chainName: 'Osmosis Testnet',
-    rpc: 'https://rpc.osmotest5.osmosis.zone',
-    rest: 'https://lcd.osmotest5.osmosis.zone',
+    chainId: 'osmosis-1',
+    chainName: 'Osmosis',
+    rpc: 'https://rpc.osmosis.zone',
+    rest: 'https://lcd.osmosis.zone',
     nativeDenom: 'uosmo',
     coinDenom: 'OSMO',
     coinDecimals: 6,
     bech32Prefix: 'osmo',
-    gasPrice: { low: 0.0025, average: 0.025, high: 0.04 },
+    // osmosis-1 runs an EIP-1559-style fee market (base fee ~0.03 uosmo
+    // as of launch); 0.04 average leaves headroom and only gas actually
+    // used is paid.
+    gasPrice: { low: 0.03, average: 0.04, high: 0.05 },
     pool: null,
 };
 

@@ -45,10 +45,11 @@ const widgetInitCode = `<script src="https://cdn.jsdelivr.net/gh/Bluechip23/blue
 <script>
   BluechipWidget.init({
     pool: "osmo1YOUR_POOL_ADDRESS",   // default pool for every widget on the page
-    // The published bundle defaults to the osmo-test-5 TESTNET. For a
-    // mainnet pool, pin the network explicitly:
-    // chainId: "osmosis-1", chainName: "Osmosis",
-    // rpc: "https://rpc.osmosis.zone", rest: "https://lcd.osmosis.zone",
+    // The published bundle defaults to osmosis-1 MAINNET (the live
+    // deployment). For a testnet dry-run, pin the network explicitly:
+    // chainId: "osmo-test-5", chainName: "Osmosis Testnet",
+    // rpc: "https://rpc.osmotest5.osmosis.zone",
+    // rest: "https://lcd.osmotest5.osmosis.zone",
   });
 <\/script>
 
@@ -93,25 +94,28 @@ const configCode = `<script>
 //  bluechip CONFIGURATION — EDIT THE POOL ADDRESS
 // ============================================================
 const bluechip_CONFIG = {
-    // Chain settings — the BlueChip contracts are currently deployed on
-    // the Osmosis TESTNET (osmo-test-5). When they ship on mainnet,
-    // switch to: chainId "osmosis-1", chainName "Osmosis",
-    // rpc https://rpc.osmosis.zone, rest https://lcd.osmosis.zone.
-    chainId:        "osmo-test-5",
-    chainName:      "Osmosis Testnet",
-    rpc:            "https://rpc.osmotest5.osmosis.zone",
-    rest:           "https://lcd.osmotest5.osmosis.zone",
+    // Chain settings — the LIVE osmosis-1 mainnet deployment. For a
+    // testnet dry-run switch to: chainId "osmo-test-5", chainName
+    // "Osmosis Testnet", rpc https://rpc.osmotest5.osmosis.zone,
+    // rest https://lcd.osmotest5.osmosis.zone, and the testnet factory
+    // osmo1p93hcfzjnjfv0vtfxmunpqc25tq3p2vzh76hq3wxfz2zyayw4hzq4ac3vt /
+    // router osmo1wwx4sw56hc7srmcv2cu2un58kg2k34t9zlmrqj2244glj26fsj6q2z8jy2.
+    chainId:        "osmosis-1",
+    chainName:      "Osmosis",
+    rpc:            "https://rpc.osmosis.zone",
+    rest:           "https://lcd.osmosis.zone",
     nativeDenom:    "uosmo",
     coinDecimals:   6,
 
-    // Deployed testnet contracts (replace on mainnet):
-    factoryAddress: "osmo1p93hcfzjnjfv0vtfxmunpqc25tq3p2vzh76hq3wxfz2zyayw4hzq4ac3vt",
-    routerAddress:  "osmo1wwx4sw56hc7srmcv2cu2un58kg2k34t9zlmrqj2244glj26fsj6q2z8jy2",
+    // Live mainnet contracts:
+    factoryAddress: "FILL_ME_MAINNET_FACTORY",
+    routerAddress:  "FILL_ME_MAINNET_ROUTER",
     // Your creator pool — REPLACE THIS
     poolAddress:    "osmo1your_pool_address_here",
 };
-// Keplr ships with Osmosis MAINNET built in; for the osmo-test-5 testnet,
-// suggest the chain once before enabling (harmless no-op on known chains).
+// Keplr ships with Osmosis MAINNET built in — no chain-suggestion step is
+// needed; on the osmo-test-5 testnet, suggest the chain once before
+// enabling (harmless no-op on known chains).
 </script>`;
 
 const walletConnectionCode = `<script>
@@ -1281,8 +1285,9 @@ const IntegrationGuidePage: React.FC = () => {
                             <Typography paragraph>
                                 Your visitors will need the <strong>Keplr Wallet</strong> browser extension
                                 to interact with BlueChip buttons on your site. Keplr supports Osmosis
-                                mainnet out of the box; the current osmo-test-5 testnet deployment is
-                                registered automatically by the connect snippet below.
+                                mainnet — where the BlueChip contracts are live — out of the box; the
+                                osmo-test-5 testnet deployment (for dry-runs) is registered automatically
+                                by the connect snippet below.
                             </Typography>
                             <Typography variant="subtitle2" gutterBottom sx={{ fontWeight: 'bold' }}>
                                 Install Keplr:
@@ -1318,9 +1323,9 @@ const IntegrationGuidePage: React.FC = () => {
                                 The widget is a single self-contained script (the wallet library is compiled in — nothing
                                 else to load). Paste the script tag once, then drop a tagged <code>&lt;div&gt;</code>
                                 wherever you want a button. The <strong>only value you must supply is your pool address</strong>;
-                                the chain, endpoints, denom, and gas settings default to the osmo-test-5 testnet — for a
-                                mainnet pool, add one <code>BluechipWidget.init(&#123;...&#125;)</code> call pinning
-                                <code>chainId: "osmosis-1"</code> and the mainnet RPC/LCD endpoints (see the init example below).
+                                the chain, endpoints, denom, and gas settings default to osmosis-1 mainnet, where the
+                                contracts are live. For a testnet dry-run, add one <code>BluechipWidget.init(&#123;...&#125;)</code> call
+                                pinning <code>chainId: "osmo-test-5"</code> and the testnet RPC/LCD endpoints (see the init example below).
                             </Typography>
                             <CodeBlock code={widgetQuickStartCode} language="HTML" />
 
