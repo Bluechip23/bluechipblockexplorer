@@ -7,7 +7,6 @@ import {
     List,
     ListItem,
     Tooltip,
-    ListSubheader,
 } from '@mui/material';
 import HomeIcon from '@mui/icons-material/Home';
 import HotTubIcon from '@mui/icons-material/HotTub';
@@ -36,7 +35,7 @@ const explorerItems: Item[] = [
     { title: 'Find Creators', icon: <PersonSearchIcon />, link: '/creators' },
 ];
 
-// "My Portfolio" views are always visible so holdings / subscriptions /
+// Portfolio views are always visible so holdings / subscriptions /
 // performance are one click away; the pages themselves show a connect
 // prompt when no wallet is linked yet.
 const portfolioItems: Item[] = [
@@ -101,9 +100,6 @@ const BlockExpSideBar: React.FC = () => {
             ))}
 
             <Divider sx={{ my: 1 }} />
-            <ListSubheader component="div" disableSticky sx={{ lineHeight: '32px' }}>
-                My Portfolio
-            </ListSubheader>
             {portfolioItems.map((item) => (
                 <SidebarLink
                     key={item.link}
