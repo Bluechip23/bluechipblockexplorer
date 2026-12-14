@@ -168,7 +168,7 @@ async function connectKeplrWallet() {
             },
             currencies:    [osmo],
             feeCurrencies: [Object.assign({}, osmo, {
-                gasPriceStep: { low: 0.0025, average: 0.025, high: 0.04 },
+                gasPriceStep: { low: 0.03, average: 0.04, high: 0.05 },
             })],
             stakeCurrency: osmo,
         });
@@ -272,6 +272,18 @@ async function handleSubscribe() {
         // filling at the worse price. Pre-threshold commits don't swap.
         var beliefPrice = null;
         if (isThresholdCrossed) {
+            // A crossed pool may still be paying out the supporter airdrop;
+            // post-threshold commits are refused until it finishes, so
+            // surface that precisely instead of a failed quote.
+            var dist = await window.bluechipClient.queryContractSmart(
+                bluechip_CONFIG.poolAddress, { distribution_state: {} }
+            );
+            if (dist) {
+                statusEl.innerHTML = '<div style="color:#e65100;">This pool reached its goal ' +
+                    'and is distributing tokens to its supporters. Subscribing reopens ' +
+                    'automatically when the distribution completes — try again shortly.</div>';
+                return;
+            }
             var sim = await window.bluechipClient.queryContractSmart(
                 bluechip_CONFIG.poolAddress,
                 { simulation: { offer_asset: {
@@ -312,12 +324,13 @@ async function handleSubscribe() {
             bluechip_CONFIG.poolAddress,
             msg,
             // Osmosis enforces a non-zero base fee — never send an empty
-            // fee amount (0.025uosmo per gas is the registry average).
+            // fee amount — and the base fee MOVES (~0.03 uosmo/gas at launch;
+            // these amounts price gas at 0.04 for headroom).
             // A pre-threshold commit can be the one that crosses the
             // threshold, which creates the native pool in the same tx —
             // budget gas for it.
             {
-                amount: [{ denom: "uosmo", amount: isThresholdCrossed ? "20000" : "75000" }],
+                amount: [{ denom: "uosmo", amount: isThresholdCrossed ? "32000" : "120000" }],
                 gas: isThresholdCrossed ? "800000" : "3000000"
             },
             "Commit",
@@ -405,7 +418,7 @@ async function handleBuy() {
             window.bluechipAddress,
             bluechip_CONFIG.poolAddress,
             msg,
-            { amount: [{ denom: "uosmo", amount: "12500" }], gas: "500000" },
+            { amount: [{ denom: "uosmo", amount: "20000" }], gas: "500000" },
             "Buy Token",
             funds
         );
@@ -494,7 +507,7 @@ async function handleSell() {
             window.bluechipAddress,
             bluechip_CONFIG.poolAddress,   // the pool contract, NOT a token contract
             msg,
-            { amount: [{ denom: "uosmo", amount: "12500" }], gas: "500000" },
+            { amount: [{ denom: "uosmo", amount: "20000" }], gas: "500000" },
             "Sell Token",
             funds
         );
@@ -573,7 +586,7 @@ async function crossTokenSwap(fromDenom, fromPool, toDenom, toPool, amountMicro,
                 recipient:       null
             }
         },
-        { amount: [{ denom: "uosmo", amount: "22500" }], gas: "900000" },
+        { amount: [{ denom: "uosmo", amount: "36000" }], gas: "900000" },
         "Cross-Token Swap",
         [{ denom: fromDenom, amount: amountMicro }]
     );
@@ -669,7 +682,7 @@ async function handleCreatePool() {
             window.bluechipAddress,
             bluechip_CONFIG.factoryAddress,
             msg,
-            { amount: [{ denom: "uosmo", amount: "75000" }], gas: "3000000" },
+            { amount: [{ denom: "uosmo", amount: "120000" }], gas: "3000000" },
             "Create Commit Pool",
             funds
         );
@@ -1301,14 +1314,30 @@ const IntegrationGuidePage: React.FC = () => {
                                 If a visitor does not have Keplr installed, the code below will show them
                                 a friendly message with a link to install it.
                             </Alert>
+                            <Typography paragraph>
+                                Visitors also need a little <strong>OSMO</strong> in their wallet — it is both what
+                                they commit/trade with and what pays the (tiny, a few cents) network fee on each
+                                transaction. OSMO can be bought on most major exchanges and withdrawn to their
+                                <code>osmo1...</code> address, or swapped into on app.osmosis.zone. Your page never
+                                holds anyone&apos;s funds — every transaction is signed by the visitor in their own wallet.
+                            </Typography>
 
                             <Typography variant="h6" gutterBottom>
                                 For You (The Website Owner)
                             </Typography>
                             <Box component="ol">
-                                <li><Typography>A website where you can add HTML and JavaScript (WordPress, Squarespace with code injection, a custom site, etc.)</Typography></li>
-                                <li><Typography>Your <strong>Pool Contract Address</strong> — the address of the creator pool on Osmosis (looks like <code>osmo1abc...xyz</code>)</Typography></li>
-                                <li><Typography>Your <strong>Factory Contract Address</strong> — only needed if you want to create new pools</Typography></li>
+                                <li><Typography>A website where you can paste HTML — WordPress, Squarespace, Wix, Webflow, Ghost, Carrd, or a hand-written page. There is no server, database or API key to set up: the pasted code runs in your visitor&apos;s browser and talks straight to the Osmosis blockchain through their wallet.</Typography></li>
+                                <li><Typography>Your <strong>Pool Contract Address</strong> — the address of your creator pool (looks like <code>osmo1abc...xyz</code>). You get it when the pool is created (Section 9), and it is also shown on your pool&apos;s page in this explorer. It is the one value every snippet needs.</Typography></li>
+                                <li><Typography>Your <strong>Factory Contract Address</strong> — already filled into the Section 2 config (same for everyone); only needed if you want to create new pools</Typography></li>
+                            </Box>
+
+                            <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>
+                                How your page connects to the chain (no server required)
+                            </Typography>
+                            <Box component="ol">
+                                <li><Typography><strong>Connect</strong> — the visitor clicks a button, Keplr pops up, and they approve your site. This gives the page their address and the ability to <em>ask</em> for signatures (never to sign by itself).</Typography></li>
+                                <li><Typography><strong>Read</strong> — the page queries the pool contract over a public Osmosis RPC/REST endpoint (already in the config). Reads are free and need no wallet.</Typography></li>
+                                <li><Typography><strong>Act</strong> — when the visitor clicks Subscribe/Buy/Sell, the page builds the transaction and Keplr shows it to them for approval. Nothing moves without their explicit confirmation.</Typography></li>
                             </Box>
                         </SectionCard>
 
@@ -1336,6 +1365,16 @@ const IntegrationGuidePage: React.FC = () => {
                                 several sites at once, or hand it to someone else to embed. Prefer not to depend on the CDN?
                                 Download <code>widget/dist/bluechip-widget.min.js</code> and host it next to your own site.
                             </Alert>
+
+                            <Typography variant="h6" gutterBottom sx={{ mt: 2 }}>Where to paste it, by platform</Typography>
+                            <Box component="ul" sx={{ mb: 2 }}>
+                                <li><Typography><strong>WordPress:</strong> edit the page/post, add a <em>Custom HTML</em> block, paste the script tag and the <code>&lt;div&gt;</code>s.</Typography></li>
+                                <li><Typography><strong>Squarespace:</strong> add a <em>Code</em> block (or Settings → Advanced → Code Injection for the script tag site-wide).</Typography></li>
+                                <li><Typography><strong>Wix:</strong> Add → Embed Code → <em>Embed HTML</em>, paste everything inside it.</Typography></li>
+                                <li><Typography><strong>Webflow:</strong> add an <em>Embed</em> element; the script tag can also go in Page Settings → Custom Code.</Typography></li>
+                                <li><Typography><strong>Ghost:</strong> use an <em>HTML card</em> in the editor.</Typography></li>
+                                <li><Typography><strong>Plain HTML site:</strong> paste the script tag once (e.g. before <code>&lt;/body&gt;</code>) and the <code>&lt;div&gt;</code>s wherever the buttons should appear.</Typography></li>
+                            </Box>
 
                             <Typography variant="h6" gutterBottom sx={{ mt: 3 }}>Configuration attributes</Typography>
                             <Typography paragraph>
@@ -1779,7 +1818,8 @@ const IntegrationGuidePage: React.FC = () => {
                                         {[
                                             ['"Please install Keplr extension"', 'Install Keplr from keplr.app/get and refresh the page'],
                                             ['"Failed to connect"', 'Make sure you approved Osmosis in Keplr. Try disconnecting and reconnecting'],
-                                            ['"out of gas"', 'Increase the gas limit in the execute() call (e.g., change "500000" to "800000")'],
+                                            ['"out of gas"', 'Increase the gas limit in the execute() call (e.g., change "500000" to "800000") — and scale the fee amount with it (0.04 uosmo per gas unit)'],
+                                            ['"insufficient fee" / "fee lower than base fee"', "Osmosis's base fee moves; the fee attached was below it. This guide's snippets price gas at 0.04 uosmo/gas — if you lowered them, put them back, or check the live floor at lcd.osmosis.zone/osmosis/txfees/v1beta1/cur_eip_base_fee"],
                                             ['"insufficient funds"', 'You need more OSMO. Check your balance in Keplr'],
                                             ['"Belief price required"', 'Every direct simple_swap and every post-threshold commit must carry a belief_price (only the registered multi-hop router is exempt). Take a live simulation quote and set belief_price = offer / expected_out (Section 4)'],
                                             ['"DistributionInProgress" (swap or commit refused after crossing)', 'The pool crossed its threshold but is still paying out the committer airdrop in batches; contract-routed trading opens when the final batch completes and the native pool is seeded. Poll { distribution_state: {} } (null = done) and retry'],
@@ -1811,7 +1851,8 @@ const IntegrationGuidePage: React.FC = () => {
                         {/* Section 14: Contract Address Reference */}
                         <SectionCard id="contract-reference" number="14" title="Contract Address Reference">
                             <Typography paragraph>
-                                These are the identifiers you need. Get them from the BlueChip team or this explorer:
+                                These are the identifiers you need. The live osmosis-1 protocol contracts are
+                                the same for everyone; only the pool address is yours:
                             </Typography>
                             <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
                                 <Table size="small">
@@ -1824,11 +1865,11 @@ const IntegrationGuidePage: React.FC = () => {
                                     </TableHead>
                                     <TableBody>
                                         {[
-                                            ['Factory Address', 'Creates new pools; registry of all pools', 'Deployment records / this explorer'],
-                                            ['Pool Address', 'Your specific creator pool', "Returned when pool is created (tx hash), or the factory's pools query"],
-                                            ['Router Address', 'Multi-hop cross-token swaps', 'Deployment records (deployed alongside the factory)'],
+                                            ['Factory Address', 'Creates new pools; registry of all pools', 'Live: osmo13e4026ryv93zasye5p2sp3rrmtq2n89vz5dq7mdyy28z3ushquqsyqg3y4'],
+                                            ['Router Address', 'Multi-hop cross-token swaps', 'Live: osmo1dj65w2zj2y5pam55zmdr6tteusecdkfvmg6krg947eq4n64k9dgsl5528h'],
+                                            ['Pool Address', 'Your specific creator pool', "Returned when your pool is created (tx events), listed by the factory's pools query, and shown on your pool's page in this explorer"],
                                             ['Creator Token Denom', 'Native TokenFactory denom factory/{pool}/{sub}', "Query the pool's pair endpoint"],
-                                            ['GAMM Pool ID', 'The native Osmosis pool seeded at crossing', 'Threshold-crossing tx events / Osmosis app'],
+                                            ['GAMM Pool ID', 'The native Osmosis pool, created once the supporter airdrop has been distributed', "The pool's native_pool_id query / Osmosis app"],
                                         ].map(([addr, desc, where], idx) => (
                                             <TableRow key={idx}>
                                                 <TableCell><strong>{addr}</strong></TableCell>

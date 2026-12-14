@@ -31,21 +31,42 @@ nothing here depends on a bespoke chain anymore.
   only thing a creator edits is their pool address. See
   [`widget/README.md`](widget/README.md).
 
-## Configuration
+## Running the explorer (connecting it to the chain)
+
+Nothing needs configuring for the live network — the osmosis-1 contract
+addresses and public endpoints are built in:
+
+```bash
+npm install
+npm start          # development server on http://localhost:3000
+```
+
+```bash
+CI=false npx react-app-rewired build   # production bundle in build/
+```
+
+On start the app probes the configured RPC; if it is unreachable it serves
+built-in demo data and says so in the console (`REACT_APP_USE_MOCK_DATA=false`
+forces the chain). To point at your own node or a different deployment, set
+any of the variables below in a `.env.local` file (create it next to
+`package.json`; every variable is optional):
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `REACT_APP_NETWORK` | `testnet` | `testnet` (osmo-test-5) or `mainnet` (osmosis-1) |
-| `REACT_APP_RPC_ENDPOINT` | network default | Osmosis RPC endpoint |
-| `REACT_APP_API_ENDPOINT` | network default | Osmosis LCD endpoint |
-| `REACT_APP_FACTORY_ADDRESS` | testnet deployment | BlueChip factory contract |
-| `REACT_APP_ROUTER_ADDRESS` | testnet deployment | Multi-hop swap router contract |
-| `REACT_APP_PROFILES_URL` | `http://localhost:4317` | Creator-profiles service |
-| `REACT_APP_INDEXER_URL` | `http://localhost:4316` | Event indexer |
+| `REACT_APP_NETWORK` | `mainnet` | `mainnet` (osmosis-1, the live deployment) or `testnet` (osmo-test-5, for dry-runs) |
+| `REACT_APP_RPC_ENDPOINT` | network default (`https://rpc.osmosis.zone`) | Osmosis RPC endpoint |
+| `REACT_APP_API_ENDPOINT` | network default (`https://lcd.osmosis.zone`) | Osmosis LCD (REST) endpoint |
+| `REACT_APP_FACTORY_ADDRESS` | live deployment (per network) | BlueChip factory contract |
+| `REACT_APP_ROUTER_ADDRESS` | live deployment (per network) | Multi-hop swap router contract |
+| `REACT_APP_PROFILES_URL` | `http://localhost:4317` | Creator-profiles service (link-in-bio features; optional) |
+| `REACT_APP_INDEXER_URL` | `http://localhost:4316` | Event indexer (price/volume history; optional) |
 | `REACT_APP_USE_MOCK_DATA` | unset | `true` forces demo data; `false` forces chain |
 
-The mainnet factory is not deployed yet — when `REACT_APP_NETWORK=mainnet`,
-`REACT_APP_FACTORY_ADDRESS` and `REACT_APP_ROUTER_ADDRESS` are required.
+The live osmosis-1 contracts baked into the defaults
+(`src/components/universal/IndividualPage.const.ts`):
+
+- factory `osmo13e4026ryv93zasye5p2sp3rrmtq2n89vz5dq7mdyy28z3ushquqsyqg3y4`
+- router  `osmo1dj65w2zj2y5pam55zmdr6tteusecdkfvmg6krg947eq4n64k9dgsl5528h`
 
 The GitHub Pages workflow reads every `REACT_APP_*` value above from the
 repository's Actions **variables**, so the published site is configured
