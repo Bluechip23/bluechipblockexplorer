@@ -60,7 +60,9 @@ const OSMO_CURRENCY: CurrencyConfig = {
 
 const OSMO_FEE_CURRENCY: FeeCurrencyConfig = {
     ...OSMO_CURRENCY,
-    gasPriceStep: { low: 0.0025, average: 0.025, high: 0.04 },
+    // osmosis-1 runs an EIP-1559-style fee market (base fee ~0.03 uosmo at
+    // launch, and it moves) — a tx priced below it is rejected outright.
+    gasPriceStep: { low: 0.03, average: 0.04, high: 0.05 },
 };
 
 const OSMOSIS_BECH32 = {

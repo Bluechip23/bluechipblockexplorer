@@ -6,12 +6,14 @@ for creators who want to paste it into their own website.
 
 What it does:
 
-- **Subscribe button** — connects Keplr, registers the Osmosis chain,
-  and commits native OSMO to your creator pool (a "subscription").
-  Handles pre- vs post-threshold commits correctly. Commits are counted
-  in OSMO — there is no price oracle; the pool enforces a minimum of
-  115 OSMO before its threshold is hit and 25 OSMO after (per-pool
-  defaults).
+- **Subscribe button** — connects Keplr and commits native OSMO to your
+  creator pool (a "subscription"). Handles pre- vs post-threshold commits
+  correctly, including the required `belief_price` quote on post-threshold
+  commits and the window right after a pool crosses its goal (while the
+  supporter airdrop distributes, committing is paused and the widget says
+  so instead of failing). Commits are counted in OSMO — there is no price
+  oracle; the pool enforces a minimum of 115 OSMO before its threshold is
+  hit and 25 OSMO after (per-pool defaults).
 - **Subscription gate** — hides a block of your page until the viewer's
   wallet has a qualifying on-chain commit record for your pool.
 - **JS API** — the same primitives (`connect`, `subscribe`,
@@ -22,6 +24,12 @@ CosmJS publishes no browser bundle of its own, so plain `<script
 src="unpkg/...">` approaches do not work). ~300 KB gzipped.
 
 ## Quick start
+
+Paste the block below wherever your site lets you add HTML — a WordPress
+*Custom HTML* block, a Squarespace *Code* block, a Wix *Embed HTML*
+element, a Webflow *Embed*, a Ghost *HTML card*, or straight into a plain
+HTML page. Replace `osmo1YOUR_POOL_ADDRESS` with your pool address (shown
+on your pool's page in the BlueChip explorer) — that is the only edit.
 
 ```html
 <!-- 1. Load the widget (pin a commit/tag in production) -->
