@@ -9,7 +9,7 @@ interface DocSectionCardProps {
 }
 
 const DocSectionCard: React.FC<DocSectionCardProps> = ({ id, number, title, children }) => (
-    <Card id={id} sx={{ mb: 3 }}>
+    <Card id={id} sx={{ mb: 3, scrollMarginTop: 80 }}>
         <CardContent>
             <Typography variant="h5" gutterBottom sx={{ fontWeight: 'bold' }}>
                 {number}. {title}
