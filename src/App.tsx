@@ -18,6 +18,7 @@ const CreatorPoolPage = lazy(() => import('./pages/individual-pages/CreatorPoolP
 const ComingSoonPage = lazy(() => import('./components/universal/ComingSoonPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 const IntegrationGuidePage = lazy(() => import('./pages/IntegrationGuidePage'));
+const LearnPage = lazy(() => import('./pages/LearnPage'));
 const DefiPage = lazy(() => import('./defi/DefiPage'));
 const HoldingsPortfolioPage = lazy(() => import('./pages/ChainPortfolioPage'));
 const CreatorPortfolioPage = lazy(() => import('./pages/CreatorPortfolioPage'));
@@ -51,6 +52,7 @@ function App() {
                     <Route path="/creatortoken/:id" element={<CreatorTokenPage />} />
                     <Route path="/comingsoonpage" element={<ComingSoonPage />} />
                     <Route path="/integration-guide" element={<IntegrationGuidePage />} />
+                    <Route path="/learn" element={<LearnPage />} />
                     <Route path="/defi" element={<DefiPage />} />
                     <Route path="/portfolio/holdings" element={<HoldingsPortfolioPage />} />
                     {/* Legacy route kept so old bookmarks keep working. */}
