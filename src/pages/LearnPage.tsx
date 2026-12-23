@@ -19,6 +19,8 @@ import {
 } from '@mui/material';
 import LocalLibraryIcon from '@mui/icons-material/LocalLibrary';
 import IntegrationInstructionsIcon from '@mui/icons-material/IntegrationInstructions';
+import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PageShell from '../components/universal/PageShell';
 import SectionCard from '../components/universal/DocSectionCard';
 
@@ -87,6 +89,8 @@ const tocItems: TocEntry[] = [
     },
 ];
 
+const KEPLR_URL = 'https://www.keplr.app/get';
+
 const tocLinkSx = {
     color: 'primary.main',
     textDecoration: 'none',
@@ -152,6 +156,41 @@ const LearnPage: React.FC = () => (
                             Osmosis coins you can hold, send, or trade anywhere on Osmosis. Figures below are the
                             current factory defaults; each pool&apos;s page shows its live values.
                         </Alert>
+
+                        {/* Wallet setup: most newcomers won't have Keplr yet. */}
+                        <Box
+                            id="get-keplr"
+                            sx={{ mt: 2, p: 2, border: 1, borderColor: 'divider', borderRadius: 1, scrollMarginTop: 80 }}
+                        >
+                            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
+                                <AccountBalanceWalletIcon color="primary" />
+                                <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
+                                    Before you start: get a Keplr wallet
+                                </Typography>
+                            </Stack>
+                            <Typography variant="body2" sx={{ mb: 1 }}>
+                                You need a free <strong>Keplr</strong> wallet to subscribe, trade, or create a pool.
+                                It takes about two minutes:
+                            </Typography>
+                            <Box component="ol" sx={{ pl: 3, mt: 0, mb: 1.5 }}>
+                                <li><Typography variant="body2">Install the Keplr browser extension (Chrome, Brave, Edge, or Firefox) or the Keplr mobile app.</Typography></li>
+                                <li><Typography variant="body2">Open Keplr and choose <strong>Create a new wallet</strong>.</Typography></li>
+                                <li><Typography variant="body2">Write down your recovery phrase and keep it somewhere safe and offline. Anyone who has it controls your wallet, and nobody can recover it for you if it is lost.</Typography></li>
+                                <li><Typography variant="body2">Add some OSMO, for example by buying it on an exchange and sending it to your Keplr Osmosis address (it starts with <code>osmo1</code>).</Typography></li>
+                                <li><Typography variant="body2">Come back here and click <strong>Connect Wallet</strong> in the top right.</Typography></li>
+                            </Box>
+                            <Button
+                                href={KEPLR_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                variant="outlined"
+                                size="small"
+                                endIcon={<OpenInNewIcon fontSize="small" />}
+                                sx={{ textTransform: 'none' }}
+                            >
+                                Get Keplr
+                            </Button>
+                        </Box>
                     </CardContent>
                 </Card>
 
@@ -160,6 +199,13 @@ const LearnPage: React.FC = () => (
                     <CardContent>
                         <Typography variant="h6" gutterBottom sx={{ fontWeight: 'bold' }}>
                             Table of Contents
+                        </Typography>
+                        <Typography variant="body2" sx={{ mb: 1 }}>
+                            New here?{' '}
+                            <Typography component="a" href="#get-keplr" variant="body2" sx={tocLinkSx}>
+                                Start by getting a Keplr wallet
+                            </Typography>
+                            .
                         </Typography>
                         <Box component="ol" sx={{ pl: 3, my: 0 }}>
                             {tocItems.map((item) => (
@@ -221,7 +267,8 @@ const LearnPage: React.FC = () => (
                         A <strong>commit</strong> is a subscription payment in OSMO. Use the Commit button in the
                         top bar, the Commit action on any pool page, or a creator&apos;s subscribe button on their
                         own website. Each commit updates your on-chain subscription record with the creator, and
-                        one commit covers <strong>30 days</strong> of subscriber access.
+                        one commit covers <strong>30 days</strong> of subscriber access. Don&apos;t have a wallet yet?{' '}
+                        <Typography component="a" href="#get-keplr" sx={tocLinkSx}>Set up Keplr first</Typography>.
                     </Typography>
                     <Bullets
                         items={[
