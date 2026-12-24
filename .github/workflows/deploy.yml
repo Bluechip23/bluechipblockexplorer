@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+  # "Run workflow" button on the Actions tab. Use this to redeploy instead
+  # of "Re-run jobs": a re-run keeps the earlier attempt's github-pages
+  # artifact, and deploy-pages then fails with "Multiple artifacts named
+  # github-pages". A manual run starts clean with a single artifact.
+  workflow_dispatch:
 
 permissions:
   contents: read
