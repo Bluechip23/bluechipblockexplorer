@@ -116,17 +116,17 @@ const Bullets: React.FC<{ items: React.ReactNode[] }> = ({ items }) => (
 const feeRows: { action: string; fee: string; goesTo: string }[] = [
     { action: 'Create a pool', fee: 'Flat OSMO creation fee (factory config)', goesTo: 'BlueChip protocol' },
     { action: 'Commit before the threshold', fee: '6% of the commit (1% + 5%)', goesTo: '5% to the creator, 1% to BlueChip' },
-    { action: 'Commit that crosses the threshold', fee: '6% on the portion that fills the gap only', goesTo: 'Overshoot is refunded fee-free in the same transaction' },
+    { action: 'Commit that crosses the threshold', fee: '6% on the portion that fills the gap only', goesTo: 'Overshoot is refunded in the same transaction with no commit fee' },
     { action: 'Commit after the threshold', fee: '6% before the swap, then the pool swap fee', goesTo: '5% creator, 1% BlueChip, swap fee to liquidity providers' },
-    { action: 'Standard buy / sell', fee: 'Pool swap fee (0.3% default) — no commit fee', goesTo: 'Liquidity providers' },
+    { action: 'Standard buy / sell', fee: 'Pool swap fee (0.3% default) plus the Osmosis network taker fee — no commit fee', goesTo: 'Liquidity providers (swap fee), Osmosis (taker fee)' },
     { action: 'Add / remove liquidity', fee: 'No BlueChip fee', goesTo: '—' },
     { action: 'Every transaction', fee: 'Osmosis network gas (a fraction of an OSMO)', goesTo: 'Osmosis validators' },
 ];
 
 const allocationRows: { who: string; amount: string; share: string; why: string }[] = [
     { who: 'Subscribers (committers)', amount: '500,000', share: '41.7%', why: 'Split pro rata by how much OSMO each wallet committed before the threshold' },
-    { who: 'Creator', amount: '325,000', share: '27.1%', why: 'Granted to the creator wallet the moment the threshold is crossed' },
-    { who: 'Trading pool seed', amount: '350,000', share: '29.2%', why: 'Paired with the raised OSMO to open the Osmosis pool — locked forever' },
+    { who: 'Creator', amount: '325,000', share: '27.1%', why: 'Minted to the creator wallet when the distribution finishes and trading opens' },
+    { who: 'Trading pool seed', amount: '350,000', share: '29.2%', why: 'Paired with the raised OSMO to open the Osmosis pool; held by the pool contract, not by any person' },
     { who: 'BlueChip protocol', amount: '25,000', share: '2.1%', why: 'Protocol share that funds ongoing development' },
 ];
 
@@ -267,23 +267,32 @@ const LearnPage: React.FC = () => (
                         A <strong>commit</strong> is a subscription payment in OSMO. Use the Commit button in the
                         top bar, the Commit action on any pool page, or a creator&apos;s subscribe button on their
                         own website. Each commit updates your on-chain subscription record with the creator, and
-                        one commit covers <strong>30 days</strong> of subscriber access. Don&apos;t have a wallet yet?{' '}
+                        one commit covers <strong>30 days</strong> of subscriber access on BlueChip link pages, the
+                        Feed, and the standard subscription gate. Your on-chain commit record itself never expires. Don&apos;t have a wallet yet?{' '}
                         <Typography component="a" href="#get-keplr" sx={tocLinkSx}>Set up Keplr first</Typography>.
                     </Typography>
                     <Bullets
                         items={[
                             <><strong>Before the threshold</strong> your OSMO is banked toward the pool&apos;s goal
                                 (minimum 115 OSMO by default). When the threshold is crossed, you receive your share
-                                of the 500,000 tokens set aside for subscribers.</>,
+                                of the 500,000 tokens set aside for subscribers, in proportion to how much you
+                                committed.</>,
                             <><strong>The commit that crosses the threshold</strong> only uses what is needed to
-                                fill the gap — any overshoot comes straight back to you, fee-free, in the same
-                                transaction.</>,
+                                fill the gap, and the 6% fee applies only to that part. The overshoot comes back to you in
+                                the same transaction with no commit fee. (The one exception: if the pool&apos;s reserve
+                                for its Osmosis launch fee is still short, up to 1% of the overshoot tops it up.)</>,
                             <><strong>After the threshold</strong> your commit is swapped through the trading pool,
                                 so you receive the creator&apos;s token immediately at the market price (minimum
                                 25 OSMO by default). Slippage protection is built in: if the price moves against you
                                 before the transaction lands, it reverts instead of filling at a worse price.</>,
                         ]}
                     />
+                    <Alert severity="info" sx={{ mb: 2 }}>
+                        Commits are normally final. The one exception protects subscribers: if a pool still has not
+                        crossed its threshold <strong>18 months</strong> after it was created, each committer can
+                        withdraw their own commit (the OSMO the pool holds for them; the 6% fees already paid are not
+                        refunded). Withdrawal closes for good once the pool crosses.
+                    </Alert>
 
                     <SubHeading id="standard-trade">Standard trades — and when they open</SubHeading>
                     <Typography paragraph>
@@ -292,8 +301,8 @@ const LearnPage: React.FC = () => (
                     </Typography>
                     <Bullets
                         items={[
-                            'The pool has crossed its OSMO threshold, which creates its Osmosis trading pool.',
-                            'The token distribution to committers has finished. Distribution runs automatically right after the threshold is crossed; trading switches on by itself once it completes.',
+                            'The pool has crossed its OSMO threshold.',
+                            'The token distribution to committers has finished. Right after the crossing, committers are paid their tokens in batches (the protocol\u2019s keeper runs this automatically, and anyone can push it forward). After the final batch the contract mints the remaining tokens, opens the Osmosis trading pool, and trading switches on by itself. This order means nobody can trade ahead of the committers.',
                         ]}
                     />
                     <Typography paragraph>
@@ -335,9 +344,11 @@ const LearnPage: React.FC = () => (
                         your slice of the pool, and the position shows up under My Holdings and on any Osmosis app.
                     </Typography>
                     <Alert severity="info" sx={{ mb: 2 }}>
-                        The seed liquidity created at the threshold is held by the pool contract permanently. It
-                        can never be pulled or &quot;rugged&quot; — your liquidity sits next to it, and a deep,
-                        permanent base keeps the market healthy for everyone.
+                        The seed liquidity created at launch is held by the pool contract itself, not by the creator or
+                        anyone else, and there is no function for withdrawing it, so the creator cannot &quot;rug&quot;
+                        the market. Your liquidity sits next to it. (The only way it can ever move is the
+                        protocol&apos;s emergency withdrawal, which first pauses the pool publicly and waits out a
+                        timelock, 24 hours under the current settings.)
                     </Alert>
 
                     <SubHeading id="remove-liquidity">Remove liquidity</SubHeading>
@@ -445,8 +456,10 @@ const LearnPage: React.FC = () => (
                     <Typography paragraph>
                         The threshold is your pool&apos;s launch moment. While it is being filled, you already earn
                         the 5% creator fee on every commit. When cumulative commits reach the pool&apos;s OSMO
-                        threshold (fixed for each pool when it is created), the contract — in the same
-                        transaction — mints <strong>1,200,000 tokens</strong> and splits them like this:
+                        threshold (fixed for each pool when it is created), the pool launches. A total of{' '}
+                        <strong>1,200,000 tokens</strong> are minted, always split the same way. Committers are paid
+                        first, in batches; once they all have their tokens, the creator, protocol, and seed portions
+                        are minted and the trading pool opens:
                     </Typography>
                     <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
                         <Table size="small">
@@ -476,19 +489,20 @@ const LearnPage: React.FC = () => (
                             <><strong>A large stake from day one.</strong> 325,000 tokens — over a quarter of
                                 the supply — go to you the instant the market opens, without you buying any of
                                 them.</>,
-                            <><strong>Value backed by a real market.</strong> The OSMO your community raised is
-                                paired with 350,000 tokens to seed the trading pool, so your allocation has a real,
-                                liquid price from the very first trade rather than a number on paper.</>,
-                            <><strong>Permanent liquidity.</strong> The seed is locked in the pool forever. Your
-                                token always has a market to buy and sell into, which protects your holders and the
-                                value of your own stake.</>,
+                            <><strong>Value backed by a real market.</strong> The OSMO your community raised (net
+                                of the 6% fees) is paired with 350,000 tokens to seed the trading pool, so your
+                                allocation has a real, liquid price from the very first trade. For example, with the
+                                current 500,000 OSMO threshold, about 470,000 OSMO seeds the pool, an opening price of
+                                roughly 1.34 OSMO per token. At that price your 325,000 tokens are worth about
+                                436,000 OSMO (a paper value: selling a large amount moves the price).</>,
+                            <><strong>Lasting liquidity.</strong> The seed is held by the pool contract, not by any
+                                person, so your token always has a market to buy and sell into, which protects your
+                                holders and the value of your own stake.</>,
                             <><strong>Aligned supporters.</strong> The largest single slice goes to the people who
                                 believed in you early, giving them a reason to keep promoting you.</>,
                             <><strong>Ongoing income.</strong> After the threshold, every commit still pays you 5%
-                                before it is swapped, and if the raised OSMO exceeds the pool&apos;s seed cap, the
-                                surplus is set aside for you as a time-locked claim (one year by default) instead of
-                                being locked in the pool. Track all of it under <strong>Creator
-                                Portfolio</strong>.</>,
+                                before it is swapped into your token, so your income keeps growing with your
+                                subscriber base. Track it under <strong>Creator Portfolio</strong>.</>,
                         ]}
                     />
                 </SectionCard>
@@ -522,9 +536,10 @@ const LearnPage: React.FC = () => (
                     <SubHeading id="subscriber-invest">Invest while you subscribe</SubHeading>
                     <Bullets
                         items={[
-                            <><strong>Early supporters are rewarded.</strong> Committing before the threshold earns
-                                you a pro rata share of the 500,000 tokens reserved for subscribers — the earlier
-                                you believe in a creator, the more of their token you can end up holding.</>,
+                            <><strong>Early supporters are rewarded.</strong> Only commits made before the threshold
+                                share the 500,000 tokens reserved for subscribers, split by how much each wallet
+                                committed. With the current 500,000 OSMO threshold that works out to 1 token for every
+                                OSMO committed, while the pool opens at roughly 1.34 OSMO per token.</>,
                             <><strong>Every post-threshold commit buys tokens.</strong> Your subscription payment
                                 is swapped into the creator&apos;s token, so you keep something of value instead of
                                 paying for access and walking away with nothing.</>,
