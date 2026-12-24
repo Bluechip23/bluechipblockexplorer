@@ -45,20 +45,6 @@ interface TocEntry {
 const tocItems: TocEntry[] = [
     {
         num: '1',
-        title: 'Create and Interact with Pools and Tokens',
-        id: 'pools-and-tokens',
-        subs: [
-            { title: 'Create a pool', id: 'create-pool' },
-            { title: 'Make a commit (subscribe)', id: 'make-commit' },
-            { title: 'Standard trades — and when they open', id: 'standard-trade' },
-            { title: 'Fees at a glance', id: 'fees' },
-            { title: 'Deposit liquidity', id: 'deposit-liquidity' },
-            { title: 'Remove liquidity', id: 'remove-liquidity' },
-            { title: 'Collect fees', id: 'collect-fees' },
-        ],
-    },
-    {
-        num: '2',
         title: 'Benefits to the Creator',
         id: 'creator-benefits',
         subs: [
@@ -72,7 +58,7 @@ const tocItems: TocEntry[] = [
         ],
     },
     {
-        num: '3',
+        num: '2',
         title: 'Benefits to the Subscriber',
         id: 'subscriber-benefits',
         subs: [
@@ -83,9 +69,27 @@ const tocItems: TocEntry[] = [
         ],
     },
     {
+        num: '3',
+        title: 'Create a Pool',
+        id: 'create-pool',
+    },
+    {
         num: '4',
         title: 'Utilizing the Subscription Button',
         id: 'subscription-button',
+    },
+    {
+        num: '5',
+        title: 'Interact with Pools and Tokens',
+        id: 'pools-and-tokens',
+        subs: [
+            { title: 'Make a commit (subscribe)', id: 'make-commit' },
+            { title: 'Standard trades — and when they open', id: 'standard-trade' },
+            { title: 'Fees at a glance', id: 'fees' },
+            { title: 'Deposit liquidity', id: 'deposit-liquidity' },
+            { title: 'Remove liquidity', id: 'remove-liquidity' },
+            { title: 'Collect fees', id: 'collect-fees' },
+        ],
     },
 ];
 
@@ -231,146 +235,7 @@ const LearnPage: React.FC = () => (
                 </Card>
 
                 {/* Section 1 */}
-                <SectionCard id="pools-and-tokens" number="1" title="Create and Interact with Pools and Tokens">
-                    <Typography paragraph>
-                        Every creator has a <strong>pool</strong>: a smart contract that keeps the subscription
-                        ledger, collects commit fees, and — once its funding goal is met — mints the creator&apos;s
-                        token and opens a trading market for it. A pool lives in one of two phases:
-                    </Typography>
-                    <Bullets
-                        items={[
-                            <><strong>Funding phase (pre-threshold):</strong> subscribers commit OSMO toward the
-                                pool&apos;s threshold. Every commit is recorded on-chain. No token is trading yet.</>,
-                            <><strong>Active phase (post-threshold):</strong> the token has been minted and
-                                distributed, and an Osmosis trading pool is open. Commits now buy the creator&apos;s
-                                token at the market price, and anyone can trade it.</>,
-                        ]}
-                    />
-
-                    <SubHeading id="create-pool">Create a pool</SubHeading>
-                    <Typography paragraph>
-                        Anyone can create a pool from <strong>Creator Portfolio</strong> in the sidebar with a
-                        connected Keplr wallet. You choose a token name (3–50 characters) and a ticker symbol (3–12 letters or
-                        digits); everything else — the OSMO threshold, fee split, and token allocation — comes
-                        from the factory&apos;s published configuration, so every creator plays by the same rules.
-                    </Typography>
-                    <Bullets
-                        items={[
-                            'A small flat OSMO creation fee is quoted live and attached automatically; any surplus is refunded on-chain.',
-                            'The wallet that creates the pool becomes the creator wallet. It receives the creator fee on every commit and the creator token allocation — keep its seed phrase safe, because nobody can recover it for you.',
-                            'Your token is a native Osmosis coin created by your pool, so it is real from day one and needs no separate token contract.',
-                        ]}
-                    />
-
-                    <SubHeading id="make-commit">Make a commit (subscribe)</SubHeading>
-                    <Typography paragraph>
-                        A <strong>commit</strong> is a subscription payment in OSMO. Use the Commit button in the
-                        top bar, the Commit action on any pool page, or a creator&apos;s subscribe button on their
-                        own website. Each commit updates your on-chain subscription record with the creator, and
-                        one commit covers <strong>30 days</strong> of subscriber access on BlueChip link pages, the
-                        Feed, and the standard subscription gate. Your on-chain commit record itself never expires. Don&apos;t have a wallet yet?{' '}
-                        <Typography component="a" href="#get-keplr" sx={tocLinkSx}>Set up Keplr first</Typography>.
-                    </Typography>
-                    <Bullets
-                        items={[
-                            <><strong>Before the threshold</strong> your OSMO is banked toward the pool&apos;s goal
-                                (minimum 115 OSMO by default). When the threshold is crossed, you receive your share
-                                of the 500,000 tokens set aside for subscribers, in proportion to how much you
-                                committed.</>,
-                            <><strong>The commit that crosses the threshold</strong> only uses what is needed to
-                                fill the gap, and the 6% fee applies only to that part. The overshoot comes back to you in
-                                the same transaction with no commit fee. (The one exception: if the pool&apos;s reserve
-                                for its Osmosis launch fee is still short, up to 1% of the overshoot tops it up.)</>,
-                            <><strong>After the threshold</strong> your commit is swapped through the trading pool,
-                                so you receive the creator&apos;s token immediately at the market price (minimum
-                                25 OSMO by default). Slippage protection is built in: if the price moves against you
-                                before the transaction lands, it reverts instead of filling at a worse price.</>,
-                        ]}
-                    />
-                    <Alert severity="info" sx={{ mb: 2 }}>
-                        Commits are normally final. The one exception protects subscribers: if a pool still has not
-                        crossed its threshold <strong>18 months</strong> after it was created, each committer can
-                        withdraw their own commit (the OSMO the pool holds for them; the 6% fees already paid are not
-                        refunded). Withdrawal closes for good once the pool crosses.
-                    </Alert>
-
-                    <SubHeading id="standard-trade">Standard trades — and when they open</SubHeading>
-                    <Typography paragraph>
-                        A <strong>standard trade</strong> is a plain buy (OSMO → creator token) or sell (creator
-                        token → OSMO) with no subscription attached. Trading opens only when both of these are true:
-                    </Typography>
-                    <Bullets
-                        items={[
-                            'The pool has crossed its OSMO threshold.',
-                            'The token distribution to committers has finished. Right after the crossing, committers are paid their tokens in batches (the protocol\u2019s keeper runs this automatically, and anyone can push it forward). After the final batch the contract mints the remaining tokens, opens the Osmosis trading pool, and trading switches on by itself. This order means nobody can trade ahead of the committers.',
-                        ]}
-                    />
-                    <Typography paragraph>
-                        From then on you can trade from the pool page on this explorer, from a creator&apos;s own
-                        site, or directly on any Osmosis app, because it is a standard Osmosis pool. Want to move
-                        from one creator&apos;s token into another&apos;s? The <strong>router</strong> does it in
-                        a single transaction (up to three hops through OSMO) and reverts the whole route if the
-                        final amount would come up short.
-                    </Typography>
-
-                    <SubHeading id="fees">Fees at a glance</SubHeading>
-                    <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
-                        <Table size="small">
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Action</TableCell>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Fee</TableCell>
-                                    <TableCell sx={{ fontWeight: 'bold' }}>Goes to</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {feeRows.map((row) => (
-                                    <TableRow key={row.action}>
-                                        <TableCell>{row.action}</TableCell>
-                                        <TableCell>{row.fee}</TableCell>
-                                        <TableCell>{row.goesTo}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-
-                    <SubHeading id="deposit-liquidity">Deposit liquidity</SubHeading>
-                    <Typography paragraph>
-                        Once a pool is active, anyone can become a <strong>liquidity provider (LP)</strong> by
-                        adding OSMO and the creator token to its trading pool. Open the pool page and choose{' '}
-                        <strong>Provide Liquidity</strong>, enter the OSMO you want to add, and the panel works out
-                        the matching amount of the creator token at the pool&apos;s current ratio. You receive LP shares that represent
-                        your slice of the pool, and the position shows up under My Holdings and on any Osmosis app.
-                    </Typography>
-                    <Alert severity="info" sx={{ mb: 2 }}>
-                        The seed liquidity created at launch is held by the pool contract itself, not by the creator or
-                        anyone else, and there is no function for withdrawing it, so the creator cannot &quot;rug&quot;
-                        the market. Your liquidity sits next to it. (The only way it can ever move is the
-                        protocol&apos;s emergency withdrawal, which first pauses the pool publicly and waits out a
-                        timelock, 24 hours under the current settings.)
-                    </Alert>
-
-                    <SubHeading id="remove-liquidity">Remove liquidity</SubHeading>
-                    <Typography paragraph>
-                        Your own liquidity is always yours to withdraw. From the same Provide Liquidity panel (or
-                        the positions table under My Holdings), choose how much of your position to remove and you
-                        get back your share of OSMO and creator tokens at the pool&apos;s current ratio. There is no
-                        lock-up and no BlueChip withdrawal fee.
-                    </Typography>
-
-                    <SubHeading id="collect-fees">Collect fees</SubHeading>
-                    <Typography paragraph>
-                        Every trade pays the pool&apos;s swap fee (0.3% by default), and that fee is added
-                        straight into the pool. Because your LP shares are a percentage of the pool, your
-                        position grows with trading volume automatically — there is no separate claim step and
-                        nothing to harvest. You <strong>collect</strong> your earned fees simply by removing
-                        liquidity: what you withdraw includes your share of every fee earned while you were in.
-                    </Typography>
-                </SectionCard>
-
-                {/* Section 2 */}
-                <SectionCard id="creator-benefits" number="2" title="Benefits to the Creator">
+                <SectionCard id="creator-benefits" number="1" title="Benefits to the Creator">
                     <Typography paragraph>
                         Traditional subscriptions rent you an audience that belongs to a platform. BlueChip flips
                         that around: the subscription is a contract you control, the relationship with your
@@ -381,6 +246,9 @@ const LearnPage: React.FC = () => (
                     <SubHeading id="creator-decentralized">A decentralized subscription</SubHeading>
                     <Bullets
                         items={[
+                            <><strong>Any number of websites can connect to your single subscription.</strong> Instead
+                                of a subscription that belongs to one website, yours lives on-chain, so your own sites,
+                                sponsors, and partners can all plug into the same one.</>,
                             'No platform sits between you and your supporters — commits go straight to your pool contract, and your 5% creator fee lands in your wallet in the same transaction.',
                             'No payment processor can freeze your income, change your payout schedule, or de-platform your subscription.',
                             'The rules are on-chain and public: fees, thresholds, and allocations are the same for every creator and cannot be quietly changed on you. Factory changes go through a public 48-hour timelock.',
@@ -507,8 +375,8 @@ const LearnPage: React.FC = () => (
                     />
                 </SectionCard>
 
-                {/* Section 3 */}
-                <SectionCard id="subscriber-benefits" number="3" title="Benefits to the Subscriber">
+                {/* Section 2 */}
+                <SectionCard id="subscriber-benefits" number="2" title="Benefits to the Subscriber">
                     <Typography paragraph>
                         Subscribing through BlueChip gives you everything a normal subscription does — access to
                         the creator&apos;s exclusive work — plus ownership, portability, and upside that ordinary
@@ -518,6 +386,9 @@ const LearnPage: React.FC = () => (
                     <SubHeading id="subscriber-decentralized">A decentralized subscription</SubHeading>
                     <Bullets
                         items={[
+                            <><strong>One subscription works on any number of websites.</strong> It doesn&apos;t belong
+                                to a single site: every website that connects to the creator&apos;s subscription
+                                recognizes you.</>,
                             'Your subscription is recorded on-chain under your wallet. No platform account, password, or saved credit card is required, and nobody can revoke a subscription you paid for.',
                             'Most of what you pay goes to the creator\u2019s community and market, not a middleman: 5% goes straight to the creator, only 1% to the protocol.',
                             'You pay with OSMO from anywhere in the world — no card networks or regional restrictions.',
@@ -563,6 +434,39 @@ const LearnPage: React.FC = () => (
                     </Typography>
                 </SectionCard>
 
+                {/* Section 3 */}
+                <SectionCard id="create-pool" number="3" title="Create a Pool">
+                    <Typography paragraph>
+                        Every creator has a <strong>pool</strong>: a smart contract that keeps the subscription
+                        ledger, collects commit fees, and — once its funding goal is met — mints the creator&apos;s
+                        token and opens a trading market for it. A pool lives in one of two phases:
+                    </Typography>
+                    <Bullets
+                        items={[
+                            <><strong>Funding phase (pre-threshold):</strong> subscribers commit OSMO toward the
+                                pool&apos;s threshold. Every commit is recorded on-chain. No token is trading yet.</>,
+                            <><strong>Active phase (post-threshold):</strong> the token has been minted and
+                                distributed, and an Osmosis trading pool is open. Commits now buy the creator&apos;s
+                                token at the market price, and anyone can trade it.</>,
+                        ]}
+                    />
+
+                    <SubHeading id="create-pool-how">How to create one</SubHeading>
+                    <Typography paragraph>
+                        Anyone can create a pool from <strong>Creator Portfolio</strong> in the sidebar with a
+                        connected Keplr wallet. You choose a token name (3–50 characters) and a ticker symbol (3–12 letters or
+                        digits); everything else — the OSMO threshold, fee split, and token allocation — comes
+                        from the factory&apos;s published configuration, so every creator plays by the same rules.
+                    </Typography>
+                    <Bullets
+                        items={[
+                            'A small flat OSMO creation fee is quoted live and attached automatically; any surplus is refunded on-chain.',
+                            'The wallet that creates the pool becomes the creator wallet. It receives the creator fee on every commit and the creator token allocation — keep its seed phrase safe, because nobody can recover it for you.',
+                            'Your token is a native Osmosis coin created by your pool, so it is real from day one and needs no separate token contract.',
+                        ]}
+                    />
+                </SectionCard>
+
                 {/* Section 4 */}
                 <SectionCard id="subscription-button" number="4" title="Utilizing the Subscription Button">
                     <Typography paragraph>
@@ -586,6 +490,120 @@ const LearnPage: React.FC = () => (
                             Open the Integration Guide
                         </Button>
                     </Box>
+                </SectionCard>
+
+                {/* Section 5 */}
+                <SectionCard id="pools-and-tokens" number="5" title="Interact with Pools and Tokens">
+                    <Typography paragraph>
+                        The day-to-day mechanics: subscribing, trading, the fees involved, and providing
+                        liquidity.
+                    </Typography>
+
+                    <SubHeading id="make-commit">Make a commit (subscribe)</SubHeading>
+                    <Typography paragraph>
+                        A <strong>commit</strong> is a subscription payment in OSMO. Use the Commit button in the
+                        top bar, the Commit action on any pool page, or a creator&apos;s subscribe button on their
+                        own website. Each commit updates your on-chain subscription record with the creator. How long a commit
+                        keeps you subscribed depends on how the creator sets up their subscription; the on-chain commit
+                        record itself never expires. Don&apos;t have a wallet yet?{' '}
+                        <Typography component="a" href="#get-keplr" sx={tocLinkSx}>Set up Keplr first</Typography>.
+                    </Typography>
+                    <Bullets
+                        items={[
+                            <><strong>Before the threshold</strong> your OSMO is banked toward the pool&apos;s goal
+                                (minimum 115 OSMO by default). When the threshold is crossed, you receive your share
+                                of the 500,000 tokens set aside for subscribers, in proportion to how much you
+                                committed.</>,
+                            <><strong>The commit that crosses the threshold</strong> only uses what is needed to
+                                fill the gap, and the 6% fee applies only to that part. The overshoot comes back to you in
+                                the same transaction with no commit fee. (The one exception: if the pool&apos;s reserve
+                                for its Osmosis launch fee is still short, up to 1% of the overshoot tops it up.)</>,
+                            <><strong>After the threshold</strong> your commit is swapped through the trading pool,
+                                so you receive the creator&apos;s token immediately at the market price (minimum
+                                25 OSMO by default). Slippage protection is built in: if the price moves against you
+                                before the transaction lands, it reverts instead of filling at a worse price.</>,
+                        ]}
+                    />
+                    <Alert severity="info" sx={{ mb: 2 }}>
+                        Commits are normally final. The one exception protects subscribers: if a pool still has not
+                        crossed its threshold <strong>18 months</strong> after it was created, each committer can
+                        withdraw their own commit (the OSMO the pool holds for them; the 6% fees already paid are not
+                        refunded). Withdrawal closes for good once the pool crosses.
+                    </Alert>
+
+                    <SubHeading id="standard-trade">Standard trades — and when they open</SubHeading>
+                    <Typography paragraph>
+                        A <strong>standard trade</strong> is a plain buy (OSMO → creator token) or sell (creator
+                        token → OSMO) with no subscription attached. Trading opens only when both of these are true:
+                    </Typography>
+                    <Bullets
+                        items={[
+                            'The pool has crossed its OSMO threshold.',
+                            'The token distribution to committers has finished. Right after the crossing, committers are paid their tokens in batches (the protocol\u2019s keeper runs this automatically, and anyone can push it forward). After the final batch the contract mints the remaining tokens, opens the Osmosis trading pool, and trading switches on by itself. This order means nobody can trade ahead of the committers.',
+                        ]}
+                    />
+                    <Typography paragraph>
+                        From then on you can trade from the pool page on this explorer, from a creator&apos;s own
+                        site, or directly on any Osmosis app, because it is a standard Osmosis pool. Want to move
+                        from one creator&apos;s token into another&apos;s? The <strong>router</strong> does it in
+                        a single transaction (up to three hops through OSMO) and reverts the whole route if the
+                        final amount would come up short.
+                    </Typography>
+
+                    <SubHeading id="fees">Fees at a glance</SubHeading>
+                    <TableContainer component={Paper} variant="outlined" sx={{ mb: 2 }}>
+                        <Table size="small">
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell sx={{ fontWeight: 'bold' }}>Action</TableCell>
+                                    <TableCell sx={{ fontWeight: 'bold' }}>Fee</TableCell>
+                                    <TableCell sx={{ fontWeight: 'bold' }}>Goes to</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {feeRows.map((row) => (
+                                    <TableRow key={row.action}>
+                                        <TableCell>{row.action}</TableCell>
+                                        <TableCell>{row.fee}</TableCell>
+                                        <TableCell>{row.goesTo}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+
+                    <SubHeading id="deposit-liquidity">Deposit liquidity</SubHeading>
+                    <Typography paragraph>
+                        Once a pool is active, anyone can become a <strong>liquidity provider (LP)</strong> by
+                        adding OSMO and the creator token to its trading pool. Open the pool page and choose{' '}
+                        <strong>Provide Liquidity</strong>, enter the OSMO you want to add, and the panel works out
+                        the matching amount of the creator token at the pool&apos;s current ratio. You receive LP shares that represent
+                        your slice of the pool, and the position shows up under My Holdings and on any Osmosis app.
+                    </Typography>
+                    <Alert severity="info" sx={{ mb: 2 }}>
+                        The seed liquidity created at launch is held by the pool contract itself, not by the creator or
+                        anyone else, and there is no function for withdrawing it, so the creator cannot &quot;rug&quot;
+                        the market. Your liquidity sits next to it. (The only way it can ever move is the
+                        protocol&apos;s emergency withdrawal, which first pauses the pool publicly and waits out a
+                        timelock, 24 hours under the current settings.)
+                    </Alert>
+
+                    <SubHeading id="remove-liquidity">Remove liquidity</SubHeading>
+                    <Typography paragraph>
+                        Your own liquidity is always yours to withdraw. From the same Provide Liquidity panel (or
+                        the positions table under My Holdings), choose how much of your position to remove and you
+                        get back your share of OSMO and creator tokens at the pool&apos;s current ratio. There is no
+                        lock-up and no BlueChip withdrawal fee.
+                    </Typography>
+
+                    <SubHeading id="collect-fees">Collect fees</SubHeading>
+                    <Typography paragraph>
+                        Every trade pays the pool&apos;s swap fee (0.3% by default), and that fee is added
+                        straight into the pool. Because your LP shares are a percentage of the pool, your
+                        position grows with trading volume automatically — there is no separate claim step and
+                        nothing to harvest. You <strong>collect</strong> your earned fees simply by removing
+                        liquidity: what you withdraw includes your share of every fee earned while you were in.
+                    </Typography>
                 </SectionCard>
             </Stack>
         </Grid>
