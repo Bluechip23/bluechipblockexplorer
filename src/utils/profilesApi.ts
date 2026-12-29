@@ -351,6 +351,32 @@ export async function getProfile(idOrName: string): Promise<ProfileWithLinks | n
     return res ? { ...res, tiers: res.tiers ?? [] } : null;
 }
 
+/**
+ * getProfile with a three-way answer: the service said "no such profile"
+ * (404 / 400) is 'missing'; a network error, timeout or 5xx is
+ * 'unreachable', so the page can offer a retry instead of "not found".
+ */
+export async function lookupProfile(
+    idOrName: string,
+): Promise<{ status: 'found'; value: ProfileWithLinks } | { status: 'missing' } | { status: 'unreachable' }> {
+    if (!idOrName) return { status: 'missing' };
+    if ((await getMode()) === 'demo') {
+        const prof = await getProfile(idOrName);
+        return prof ? { status: 'found', value: prof } : { status: 'missing' };
+    }
+    try {
+        const res = await fetch(`${BASE_URL}/profiles/${encodeURIComponent(idOrName)}`, {
+            signal: AbortSignal.timeout(8000),
+        });
+        if (res.status === 404 || res.status === 400) return { status: 'missing' };
+        if (!res.ok) return { status: 'unreachable' };
+        const body = (await res.json()) as ProfileWithLinks;
+        return { status: 'found', value: { ...body, tiers: body.tiers ?? [] } };
+    } catch {
+        return { status: 'unreachable' };
+    }
+}
+
 export async function searchProfiles(q: string): Promise<ProfileSearchResult[]> {
     if (!q.trim()) return [];
     if ((await getMode()) === 'demo') {

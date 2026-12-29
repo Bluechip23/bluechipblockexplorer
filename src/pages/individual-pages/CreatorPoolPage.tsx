@@ -16,7 +16,7 @@ import PageShell from '../../components/universal/PageShell';
 import PoolHistoryPanel from '../../components/PoolHistoryPanel';
 import PoolStatusBanners from '../../components/universal/PoolStatusBanners';
 import {
-    fetchPoolSummary,
+    lookupPoolSummary,
     queryPoolCommits,
     queryPoolCreator,
     queryPoolPair,
@@ -38,6 +38,7 @@ import LockIcon from '@mui/icons-material/Lock';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import PoolActionMenu from '../../components/actions/PoolActionMenu';
 import CopyableId from '../../components/universal/CopyableId';
+import NetworkErrorNotice from '../../components/universal/NetworkErrorNotice';
 import StatCard from '../../components/universal/StatCard';
 import PoolPieChart from '../../components/individual-pages/PoolPieChart';
 import { useWallet } from '../../context/WalletContext';
@@ -164,42 +165,57 @@ const CreatorPoolPage: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [isCreator, setIsCreator] = useState(false);
     const [poolTypeLabel, setPoolTypeLabel] = useState('-');
+    // Why `pool` is null after loading: no pool at this address, or the
+    // network couldn't answer (offer a retry, not a false "not found").
+    const [loadFailure, setLoadFailure] = useState<'missing' | 'unreachable' | null>(null);
+    const [reloadKey, setReloadKey] = useState(0);
     const feeRates = useCommitFeeRates();
     // Display-only OSMO/USD reference for the leaderboard's ≈ USD column.
     const usdRate = useNativeUsdRate();
     const netToPoolBps = 10_000n - feeRates.creatorBps - feeRates.platformBps;
 
     useEffect(() => {
+        // The effect re-runs when the wallet connects mid-load; ignore any
+        // run that has been superseded so a slower, older run can't
+        // overwrite the newer result.
+        let cancelled = false;
         async function loadPool() {
             if (!id) return;
             setLoading(true);
+            setLoadFailure(null);
             try {
                 // allSettled, not all: one transient RPC failure on a
                 // secondary read (committers, pair, analytics) must not
                 // blank the whole page — render whatever loaded.
                 const [summaryRes, commitsRes, pairRes, analyticsRes] = await Promise.allSettled([
-                    fetchPoolSummary(id),
+                    lookupPoolSummary(id),
                     queryPoolCommits(id),
                     queryPoolPair(id),
                     queryPoolAnalytics(id),
                 ]);
-                setPool(summaryRes.status === 'fulfilled' ? summaryRes.value : null);
+                if (cancelled) return;
+                const lookup = summaryRes.status === 'fulfilled' ? summaryRes.value : { status: 'unreachable' as const };
+                setPool(lookup.status === 'found' ? lookup.value : null);
+                setLoadFailure(lookup.status === 'found' ? null : lookup.status);
                 setCommitters(commitsRes.status === 'fulfilled' ? commitsRes.value?.committers || [] : []);
                 setPoolTypeLabel(pairRes.status === 'fulfilled' ? getPoolTypeLabel(pairRes.value) : '-');
                 setAnalytics(analyticsRes.status === 'fulfilled' ? analyticsRes.value : null);
 
                 if (address) {
                     const creator = await queryPoolCreator(id).catch(() => null);
+                    if (cancelled) return;
                     setIsCreator(creator === address);
                 }
             } catch (error) {
                 console.error('Error loading pool:', error);
+                if (!cancelled) setLoadFailure('unreachable');
             } finally {
-                setLoading(false);
+                if (!cancelled) setLoading(false);
             }
         }
         loadPool();
-    }, [id, address]);
+        return () => { cancelled = true; };
+    }, [id, address, reloadKey]);
 
     if (!id) {
         return (
@@ -228,7 +244,11 @@ const CreatorPoolPage: React.FC = () => {
                     </Grid>
                 ) : !pool ? (
                     <Grid item xs={12} md={8}>
-                        <Typography color="error">Could not load pool data for this address.</Typography>
+                        {loadFailure === 'missing' ? (
+                            <Typography color="error">No creator pool exists at this address.</Typography>
+                        ) : (
+                            <NetworkErrorNotice what="this pool" onRetry={() => setReloadKey((k) => k + 1)} />
+                        )}
                     </Grid>
                 ) : (
                     <>
