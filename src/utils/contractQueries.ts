@@ -1035,6 +1035,46 @@ export async function fetchPoolSummary(poolAddress: string): Promise<PoolSummary
     return mockFetchPoolSummary(poolAddress);
 }
 
+/**
+ * Three-way result for a lookup a page depends on: found, definitely not
+ * there, or not answerable right now (network / RPC trouble). Pages use
+ * it to show "Retry" instead of a false "not found" on a transient error.
+ */
+export type Lookup<T> =
+    | { status: 'found'; value: T }
+    | { status: 'missing' }
+    | { status: 'unreachable' };
+
+function lookupFromError(err: unknown): Lookup<never> {
+    return chain.isDefinitiveQueryError(err) ? { status: 'missing' } : { status: 'unreachable' };
+}
+
+export async function lookupPoolSummary(poolAddress: string): Promise<Lookup<PoolSummary>> {
+    if (await onChain()) {
+        try {
+            return { status: 'found', value: sanitizePoolSummary(await chain.chainLoadPoolSummary(poolAddress)) };
+        } catch (err) {
+            console.error(`[chain] failed to load pool ${poolAddress}:`, err);
+            return lookupFromError(err);
+        }
+    }
+    const pool = await mockFetchPoolSummary(poolAddress);
+    return pool ? { status: 'found', value: pool } : { status: 'missing' };
+}
+
+export async function lookupPoolCreator(poolAddress: string): Promise<Lookup<string>> {
+    if (await onChain()) {
+        try {
+            const creator = await chain.chainQueryPoolCreator(poolAddress);
+            return creator ? { status: 'found', value: creator } : { status: 'missing' };
+        } catch (err) {
+            return lookupFromError(err);
+        }
+    }
+    const creator = await mockQueryPoolCreator(poolAddress);
+    return creator ? { status: 'found', value: creator } : { status: 'missing' };
+}
+
 export async function fetchAllPoolSummaries(factoryAddr: string): Promise<PoolSummary[]> {
     if (await onChain()) {
         const pools = await chain.chainFetchAllPoolSummaries().catch(() => [] as PoolSummary[]);

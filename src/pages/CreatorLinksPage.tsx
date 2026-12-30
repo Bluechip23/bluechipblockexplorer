@@ -17,6 +17,7 @@ import AddCircleIcon from '@mui/icons-material/AddCircle';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
 import VolunteerActivismIcon from '@mui/icons-material/VolunteerActivism';
 import PageShell from '../components/universal/PageShell';
+import NetworkErrorNotice from '../components/universal/NetworkErrorNotice';
 import { useWallet } from '../context/WalletContext';
 import { sanitizeOnChainString, validateBech32Address } from '../utils/security';
 import {
@@ -24,15 +25,15 @@ import {
     fetchPoolSummary,
     formatMicroAmount,
     microToNumber,
+    lookupPoolCreator,
     PoolSummary,
-    queryPoolCreator,
 } from '../utils/contractQueries';
 import {
     CreatorLink,
     describeGate,
     formatTierPrice,
-    getProfile,
     isProfilesDemoMode,
+    lookupProfile,
     LinkUnlockResult,
     pinnedLinks,
     postLinks,
@@ -133,6 +134,10 @@ const CreatorLinksPage: React.FC = () => {
     // Set when the param is a pool address with no profile behind it.
     const [bareCreator, setBareCreator] = useState<string | null>(null);
     const [notFound, setNotFound] = useState(false);
+    // A lookup failed for network reasons: offer a retry rather than
+    // claiming the creator doesn't exist.
+    const [unreachable, setUnreachable] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
     const [unlockedUrls, setUnlockedUrls] = useState<Record<number, string>>({});
     const [unlockBusy, setUnlockBusy] = useState(false);
     const [unlockError, setUnlockError] = useState('');
@@ -158,6 +163,7 @@ const CreatorLinksPage: React.FC = () => {
             setPoolSummary(null);
             setBareCreator(null);
             setNotFound(false);
+            setUnreachable(false);
             setUnlockedUrls({});
             setUnlockError('');
             setUnlockChecked(false);
@@ -165,18 +171,25 @@ const CreatorLinksPage: React.FC = () => {
             setPostsShown(POSTS_PAGE);
             try {
                 let pool: string | null = null;
-                const prof = await getProfile(idOrName!);
+                const profLookup = await lookupProfile(idOrName!);
                 if (cancelled) return;
-                if (prof) {
+                const prof = profLookup.status === 'found' ? profLookup.value : null;
+                if (profLookup.status === 'unreachable') {
+                    // The profiles service didn't answer: we can't tell
+                    // whether a profile exists, so don't guess.
+                    setUnreachable(true);
+                } else if (prof) {
                     setProfileData(prof);
                     pool = prof.profile.pool_address;
                 } else if (validateBech32Address(idOrName!).ok) {
                     // No profile — maybe the param is a bare pool address.
-                    const creator = await queryPoolCreator(idOrName!);
+                    const creatorLookup = await lookupPoolCreator(idOrName!);
                     if (cancelled) return;
-                    if (creator) {
-                        setBareCreator(creator);
+                    if (creatorLookup.status === 'found') {
+                        setBareCreator(creatorLookup.value);
                         pool = idOrName!;
+                    } else if (creatorLookup.status === 'unreachable') {
+                        setUnreachable(true);
                     } else {
                         setNotFound(true);
                     }
@@ -200,7 +213,7 @@ const CreatorLinksPage: React.FC = () => {
                 if (!cancelled) setTierPoolSummaries(summaries);
             } catch (err) {
                 console.error('Error loading creator links page:', err);
-                if (!cancelled) setNotFound(true);
+                if (!cancelled) setUnreachable(true);
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -208,7 +221,7 @@ const CreatorLinksPage: React.FC = () => {
 
         load();
         return () => { cancelled = true; };
-    }, [idOrName]);
+    }, [idOrName, reloadKey]);
 
     const links = profileData?.links ?? [];
     const pinned = pinnedLinks(links);
@@ -350,6 +363,8 @@ const CreatorLinksPage: React.FC = () => {
                             <CircularProgress />
                             <Typography variant="body2" sx={{ mt: 1 }}>Loading creator page...</Typography>
                         </Box>
+                    ) : unreachable ? (
+                        <NetworkErrorNotice what="this creator page" onRetry={() => setReloadKey((k) => k + 1)} />
                     ) : notFound ? (
                         <Stack spacing={2}>
                             <Card>

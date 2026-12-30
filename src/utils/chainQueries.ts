@@ -23,6 +23,9 @@ import type {
     TokenType,
     WalletHolding,
 } from './contractQueries';
+import { isDefinitiveQueryError } from './queryErrors';
+
+export { isDefinitiveQueryError };
 
 // Real on-chain implementations of the pool data layer. Wire shapes are
 // the interfaces in contractQueries.ts (kept in sync with the contracts).
@@ -65,9 +68,29 @@ export async function chainAvailable(): Promise<boolean> {
     return false;
 }
 
+// Public RPCs routinely drop or rate-limit a request, especially when a
+// page fires several at once. Retry transient failures a couple of times
+// before giving up, and bound each attempt so a hung request can't stall
+// the page forever.
+const QUERY_RETRY_DELAYS_MS = [400, 1200];
+const QUERY_ATTEMPT_TIMEOUT_MS = 10_000;
+
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await withTimeout(fn(), QUERY_ATTEMPT_TIMEOUT_MS);
+        } catch (err) {
+            if (attempt >= QUERY_RETRY_DELAYS_MS.length || isDefinitiveQueryError(err)) throw err;
+            await new Promise((resolve) => setTimeout(resolve, QUERY_RETRY_DELAYS_MS[attempt]));
+        }
+    }
+}
+
 async function smart<T>(contract: string, msg: Record<string, unknown>): Promise<T> {
-    const client = await getCosmWasmClient();
-    return client.queryContractSmart(contract, msg) as Promise<T>;
+    return withRetry(async () => {
+        const client = await getCosmWasmClient();
+        return client.queryContractSmart(contract, msg) as Promise<T>;
+    });
 }
 
 // Local copies of the tiny CommitStatus helpers (the canonical exports
@@ -378,69 +401,78 @@ function creatorTokenOf(assetInfos: [TokenType, TokenType] | undefined): string 
 
 export async function chainFetchPoolSummary(poolAddress: string): Promise<PoolSummary | null> {
     try {
-        const [pair, info, analytics, factoryCfg, indexed] = await Promise.all([
-            chainQueryPoolPair(poolAddress),
-            chainQueryPoolInfo(poolAddress),
-            chainQueryPoolAnalytics(poolAddress),
-            chainQueryFactoryConfig(),
-            indexedPoolMap(),
-        ]);
-
-        const creatorTokenAddress = creatorTokenOf(pair.asset_infos);
-        const token = creatorTokenAddress
-            ? await chainQueryTokenInfo(creatorTokenAddress).catch(() => null)
-            : null;
-        const commits = await chainQueryPoolCommits(poolAddress).catch(() => null);
-
-        const thresholdReached = isFully(analytics.threshold_status);
-        const progress = progressOf(analytics.threshold_status);
-        // All micro-OSMO: the in-progress target is the pool's own
-        // threshold; a crossed pool falls back to the factory's current
-        // threshold, then to the gross committed total.
-        const target = progress?.target
-            ?? factoryCfg?.commit_threshold_limit_native
-            ?? analytics.total_usd_raised;
-        const idx = indexed.get(poolAddress);
-
-        return {
-            poolAddress,
-            creatorTokenAddress,
-            tokenName: token?.name ?? 'Creator Token',
-            tokenSymbol: token?.symbol ?? 'TOKEN',
-            tokenDecimals: token?.decimals ?? 6,
-            totalSupply: token?.total_supply ?? '0',
-            reserve0: info.pool_state.reserve0,
-            reserve1: info.pool_state.reserve1,
-            totalLiquidity: info.pool_state.total_liquidity,
-            totalFeesCollected0: info.fee_state.total_fees_collected_0,
-            totalFeesCollected1: info.fee_state.total_fees_collected_1,
-            totalPositions: info.total_positions,
-            thresholdReached,
-            raised: progress?.raised ?? target,
-            target,
-            totalCommitters: commits?.committers.length ?? 0,
-            blockTimeLast: info.pool_state.block_time_last,
-            createdAtBlock: idx?.created_height ?? 0,
-            thresholdCrossedAt: idx?.threshold_crossed_at ?? null,
-            totalSwapCount: analytics.analytics.total_swap_count,
-            totalCommitCount: analytics.analytics.total_commit_count,
-            totalVolume0: analytics.analytics.total_volume_0,
-            totalVolume1: analytics.analytics.total_volume_1,
-            totalLpDepositCount: analytics.analytics.total_lp_deposit_count,
-            totalLpWithdrawalCount: analytics.analytics.total_lp_withdrawal_count,
-            lastTradeBlock: analytics.analytics.last_trade_block,
-            lastTradeTimestamp: analytics.analytics.last_trade_timestamp,
-            currentPrice0to1: analytics.current_price_0_to_1,
-            currentPrice1to0: analytics.current_price_1_to_0,
-            feeReserve0: analytics.fee_reserve_0,
-            feeReserve1: analytics.fee_reserve_1,
-            totalNativeRaised: analytics.total_usd_raised,
-            totalBluechipRaised: analytics.total_bluechip_raised,
-        };
+        return await chainLoadPoolSummary(poolAddress);
     } catch (err) {
         console.error(`[chain] failed to load pool ${poolAddress}:`, err);
         return null;
     }
+}
+
+/**
+ * Like chainFetchPoolSummary, but throws instead of returning null, so a
+ * caller can tell "no pool at this address" (isDefinitiveQueryError) from
+ * "couldn't reach the network".
+ */
+export async function chainLoadPoolSummary(poolAddress: string): Promise<PoolSummary> {
+    const [pair, info, analytics, factoryCfg, indexed] = await Promise.all([
+        chainQueryPoolPair(poolAddress),
+        chainQueryPoolInfo(poolAddress),
+        chainQueryPoolAnalytics(poolAddress),
+        chainQueryFactoryConfig(),
+        indexedPoolMap(),
+    ]);
+
+    const creatorTokenAddress = creatorTokenOf(pair.asset_infos);
+    const token = creatorTokenAddress
+        ? await chainQueryTokenInfo(creatorTokenAddress).catch(() => null)
+        : null;
+    const commits = await chainQueryPoolCommits(poolAddress).catch(() => null);
+
+    const thresholdReached = isFully(analytics.threshold_status);
+    const progress = progressOf(analytics.threshold_status);
+    // All micro-OSMO: the in-progress target is the pool's own
+    // threshold; a crossed pool falls back to the factory's current
+    // threshold, then to the gross committed total.
+    const target = progress?.target
+        ?? factoryCfg?.commit_threshold_limit_native
+        ?? analytics.total_usd_raised;
+    const idx = indexed.get(poolAddress);
+
+    return {
+        poolAddress,
+        creatorTokenAddress,
+        tokenName: token?.name ?? 'Creator Token',
+        tokenSymbol: token?.symbol ?? 'TOKEN',
+        tokenDecimals: token?.decimals ?? 6,
+        totalSupply: token?.total_supply ?? '0',
+        reserve0: info.pool_state.reserve0,
+        reserve1: info.pool_state.reserve1,
+        totalLiquidity: info.pool_state.total_liquidity,
+        totalFeesCollected0: info.fee_state.total_fees_collected_0,
+        totalFeesCollected1: info.fee_state.total_fees_collected_1,
+        totalPositions: info.total_positions,
+        thresholdReached,
+        raised: progress?.raised ?? target,
+        target,
+        totalCommitters: commits?.committers.length ?? 0,
+        blockTimeLast: info.pool_state.block_time_last,
+        createdAtBlock: idx?.created_height ?? 0,
+        thresholdCrossedAt: idx?.threshold_crossed_at ?? null,
+        totalSwapCount: analytics.analytics.total_swap_count,
+        totalCommitCount: analytics.analytics.total_commit_count,
+        totalVolume0: analytics.analytics.total_volume_0,
+        totalVolume1: analytics.analytics.total_volume_1,
+        totalLpDepositCount: analytics.analytics.total_lp_deposit_count,
+        totalLpWithdrawalCount: analytics.analytics.total_lp_withdrawal_count,
+        lastTradeBlock: analytics.analytics.last_trade_block,
+        lastTradeTimestamp: analytics.analytics.last_trade_timestamp,
+        currentPrice0to1: analytics.current_price_0_to_1,
+        currentPrice1to0: analytics.current_price_1_to_0,
+        feeReserve0: analytics.fee_reserve_0,
+        feeReserve1: analytics.fee_reserve_1,
+        totalNativeRaised: analytics.total_usd_raised,
+        totalBluechipRaised: analytics.total_bluechip_raised,
+    };
 }
 
 // Creator-pool summaries for the whole registry. Every registered pool is
